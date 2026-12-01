@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { UserSession } from '$lib/types.js';
+import type { UserSession } from '#lib/types.js';
 
 beforeAll(() => {
 	process.env.AUTH_SECRET = 'FAKE-secret-for-tests';
@@ -8,7 +8,7 @@ beforeAll(() => {
 	process.env.PUBLIC_APP_URL = 'https://shortless.example.com';
 });
 
-const auth = () => import('$lib/server/auth.js');
+const auth = () => import('#lib/server/auth.js');
 
 const session = {
 	accessToken: 'FAKE-access',

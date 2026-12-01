@@ -44,7 +44,7 @@ import type {
 	PlaylistItem,
 	CommentItem,
 	PaginatedResult
-} from '$lib/types.js';
+} from '#lib/types.js';
 
 const BASE_URL = 'https://www.googleapis.com/youtube/v3';
 

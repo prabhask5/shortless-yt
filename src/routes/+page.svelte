@@ -9,15 +9,15 @@
 	Uses SvelteKit streaming for instant page load with YouTube-style skeletons.
 -->
 <script lang="ts">
-	import VideoCard from '$lib/components/VideoCard.svelte';
-	import VirtualFeed from '$lib/components/VirtualFeed.svelte';
-	import ChannelBar from '$lib/components/ChannelBar.svelte';
-	import CategoryChips from '$lib/components/CategoryChips.svelte';
-	import Skeleton from '$lib/components/Skeleton.svelte';
-	import SlowLoadNotice from '$lib/components/SlowLoadNotice.svelte';
-	import { useColumns } from '$lib/stores/columns.svelte';
+	import VideoCard from '#lib/components/VideoCard.svelte';
+	import VirtualFeed from '#lib/components/VirtualFeed.svelte';
+	import ChannelBar from '#lib/components/ChannelBar.svelte';
+	import CategoryChips from '#lib/components/CategoryChips.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
+	import SlowLoadNotice from '#lib/components/SlowLoadNotice.svelte';
+	import { useColumns } from '#lib/stores/columns.svelte.js';
 	import { goto } from '$app/navigation';
-	import type { VideoItem } from '$lib/types';
+	import type { VideoItem } from '#lib/types.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

@@ -6,12 +6,12 @@
 	Videos support infinite scroll pagination.
 -->
 <script lang="ts">
-	import VideoCard from '$lib/components/VideoCard.svelte';
-	import VirtualFeed from '$lib/components/VirtualFeed.svelte';
-	import Skeleton from '$lib/components/Skeleton.svelte';
-	import SlowLoadNotice from '$lib/components/SlowLoadNotice.svelte';
-	import { useColumns } from '$lib/stores/columns.svelte';
-	import type { VideoItem } from '$lib/types';
+	import VideoCard from '#lib/components/VideoCard.svelte';
+	import VirtualFeed from '#lib/components/VirtualFeed.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
+	import SlowLoadNotice from '#lib/components/SlowLoadNotice.svelte';
+	import { useColumns } from '#lib/stores/columns.svelte.js';
+	import type { VideoItem } from '#lib/types.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

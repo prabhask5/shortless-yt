@@ -5,16 +5,16 @@
 	errors (when page loads fail entirely due to exhausted YouTube API quota).
 -->
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
 	let isQuotaError = $derived(
-		$page.status === 500 &&
-			($page.error?.message?.includes('quota') || $page.error?.message?.includes('Quota'))
+		page.status === 500 &&
+			(page.error?.message?.includes('quota') || page.error?.message?.includes('Quota'))
 	);
 </script>
 
 <svelte:head>
-	<title>{isQuotaError ? 'Daily Limit Reached' : `Error ${$page.status}`} - Shortless</title>
+	<title>{isQuotaError ? 'Daily Limit Reached' : `Error ${page.status}`} - Shortless</title>
 </svelte:head>
 
 <div class="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
@@ -36,9 +36,9 @@
 			Go home
 		</a>
 	{:else}
-		<h1 class="text-yt-text mb-2 text-5xl font-bold">{$page.status}</h1>
+		<h1 class="text-yt-text mb-2 text-5xl font-bold">{page.status}</h1>
 		<p class="text-yt-text-secondary mb-4 text-lg">
-			{$page.error?.message ?? 'Something went wrong'}
+			{page.error?.message ?? 'Something went wrong'}
 		</p>
 		<a
 			href="/"

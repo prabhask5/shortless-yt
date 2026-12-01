@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { getMyPlaylists } from '$lib/server/youtube';
+import { getMyPlaylists } from '#lib/server/youtube.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

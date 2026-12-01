@@ -24,7 +24,7 @@ import {
 	randomBytes
 } from 'node:crypto';
 import { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AUTH_SECRET, PUBLIC_APP_URL } from './env.js';
-import type { UserSession } from '$lib/types.js';
+import type { UserSession } from '#lib/types.js';
 
 /** Name of the HTTP-only cookie that stores the encrypted session payload. */
 export const SESSION_COOKIE_NAME = 'shortless_session';

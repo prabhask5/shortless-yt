@@ -11,7 +11,7 @@
 	 *
 	 * The duration badge overlays the thumbnail. Live broadcasts show a red "LIVE" badge instead.
 	 */
-	import type { VideoItem } from '$lib/types';
+	import type { VideoItem } from '#lib/types.js';
 
 	/** @prop video - The video data object containing all metadata fields */
 	/** @prop layout - Controls card orientation: 'vertical' for grid feeds, 'horizontal' for lists */

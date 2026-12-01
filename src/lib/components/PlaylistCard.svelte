@@ -6,7 +6,7 @@
 	 * Renders a compact horizontal card matching VideoCard and ChannelCard sizing.
 	 * Shows a small thumbnail with a video count overlay, plus title and channel name.
 	 */
-	import type { PlaylistItem } from '$lib/types';
+	import type { PlaylistItem } from '#lib/types.js';
 
 	/** @prop playlist - The playlist data object with title, thumbnail, channel, and item count */
 	let { playlist }: { playlist: PlaylistItem } = $props();

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/server/redis', () => ({ isRedisAvailable: () => false }));
+vi.mock('#lib/server/redis.js', () => ({ isRedisAvailable: () => false }));
 
 describe('GET /api/health', () => {
 	it('is ok and uncached, and says whether Redis is connected', async () => {

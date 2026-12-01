@@ -23,9 +23,9 @@ import {
 	encryptSession,
 	SESSION_COOKIE_NAME,
 	STATE_COOKIE_NAME
-} from '$lib/server/auth';
-import { PUBLIC_APP_URL } from '$lib/server/env';
-import { fetchMyChannelId } from '$lib/server/youtube';
+} from '#lib/server/auth.js';
+import { PUBLIC_APP_URL } from '#lib/server/env.js';
+import { fetchMyChannelId } from '#lib/server/youtube.js';
 import { timingSafeEqual } from 'node:crypto';
 
 export const GET: RequestHandler = async ({ url, cookies }) => {

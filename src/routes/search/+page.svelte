@@ -7,13 +7,13 @@
 	(search costs 100 units per API call).
 -->
 <script lang="ts">
-	import VideoCard from '$lib/components/VideoCard.svelte';
-	import ChannelCard from '$lib/components/ChannelCard.svelte';
-	import PlaylistCard from '$lib/components/PlaylistCard.svelte';
-	import VirtualFeed from '$lib/components/VirtualFeed.svelte';
-	import FilterChips from '$lib/components/FilterChips.svelte';
-	import Skeleton from '$lib/components/Skeleton.svelte';
-	import SlowLoadNotice from '$lib/components/SlowLoadNotice.svelte';
+	import VideoCard from '#lib/components/VideoCard.svelte';
+	import ChannelCard from '#lib/components/ChannelCard.svelte';
+	import PlaylistCard from '#lib/components/PlaylistCard.svelte';
+	import VirtualFeed from '#lib/components/VirtualFeed.svelte';
+	import FilterChips from '#lib/components/FilterChips.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
+	import SlowLoadNotice from '#lib/components/SlowLoadNotice.svelte';
 	import type { PageData } from './$types';
 	import type { SearchResult } from './+page.server';
 

@@ -9,7 +9,7 @@
  * display-oriented fields (avatar URL, channel title) are sent to the client.
  */
 import type { LayoutServerLoad } from './$types';
-import { getUserProfile, isQuotaExhausted } from '$lib/server/youtube';
+import { getUserProfile, isQuotaExhausted } from '#lib/server/youtube.js';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	/* Check if the YouTube API quota is exhausted and pass to all pages */

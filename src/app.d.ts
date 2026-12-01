@@ -1,4 +1,4 @@
-/// <reference types="vite-plugin-pwa/vanillajs" />
+/// <reference types="@unplugin-pwa/core/vanillajs" />
 
 declare global {
 	namespace App {

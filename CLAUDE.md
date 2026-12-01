@@ -30,4 +30,4 @@ Context for anyone, person or AI, who works on this code. `README.md` is for use
 - **YouTube Data API v3**: `search` returns snippets only, so every search needs a second call for details; `videos.list?myRating=like` needs OAuth; a `403` whose body says `quotaExceeded` means the daily quota (reset at midnight Pacific) is gone.
 - **youtube.com**: `HEAD /shorts/<id>` answers 200 for a Short and 303 for a regular video (`redirect: 'manual'`). Rate limiting shows up as 429.
 - **YouTube's web app** (for the extension): `yt-navigate-start` / `yt-navigate-finish` events carry the target URL; Polymer components break if their nodes are removed, so the extension hides them instead.
-- SvelteKit 2 with adapter-node, Svelte 5, Vite 7, Node 22, Redis via `redis` 5.
+- SvelteKit 3 with adapter-node, Svelte 5, Vite 8, Vitest 5, Node 22, Redis via `redis` 5. SvelteKit 3: config lives in `vite.config.ts` (through `withPwa`), `$lib` is `#lib` (`imports` in `package.json`), env variables are declared in `src/env.ts` and read from `$app/env/private`, and `redirect()` to another origin needs `{ external: [...] }`.

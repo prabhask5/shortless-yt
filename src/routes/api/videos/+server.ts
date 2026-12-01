@@ -25,10 +25,10 @@ import {
 	searchMixed,
 	getSubscriptionFeed,
 	getCuratedFeed
-} from '$lib/server/youtube';
-import type { SubFeedCursor, CuratedFeedCursor } from '$lib/server/youtube';
-import { filterOutShorts, filterOutBrokenVideos } from '$lib/server/shorts';
-import type { VideoItem } from '$lib/types';
+} from '#lib/server/youtube.js';
+import type { SubFeedCursor, CuratedFeedCursor } from '#lib/server/youtube.js';
+import { filterOutShorts, filterOutBrokenVideos } from '#lib/server/shorts.js';
+import type { VideoItem } from '#lib/types.js';
 
 /**
  * Validate that a parsed subfeed cursor has the expected shape:

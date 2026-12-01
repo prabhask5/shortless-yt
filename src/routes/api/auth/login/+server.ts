@@ -15,8 +15,8 @@
  */
 import { redirect, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getGoogleAuthUrl, generateOAuthState, STATE_COOKIE_NAME } from '$lib/server/auth';
-import { PUBLIC_APP_URL } from '$lib/server/env';
+import { getGoogleAuthUrl, generateOAuthState, STATE_COOKIE_NAME } from '#lib/server/auth.js';
+import { PUBLIC_APP_URL } from '#lib/server/env.js';
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	console.log('[AUTH LOGIN] Sign-in request received, generating OAuth state and building URL...');
@@ -40,7 +40,8 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		console.log(
 			'[AUTH LOGIN] Redirecting to Google OAuth, redirect_uri will point to /api/auth/callback'
 		);
-		throw redirect(302, url);
+		// SvelteKit 3 redirects off-site only to origins it is given.
+		throw redirect(302, url, { external: ['https://accounts.google.com'] });
 	} catch (err) {
 		/* Re-throw SvelteKit redirects — they use throw for control flow */
 		if (

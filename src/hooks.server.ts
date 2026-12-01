@@ -22,15 +22,15 @@
  * using nonce-based script-src instead of unsafe-inline.
  */
 
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import {
 	decryptSession,
 	encryptSession,
 	refreshAccessToken,
 	SESSION_COOKIE_NAME
-} from '$lib/server/auth';
-import { PUBLIC_APP_URL } from '$lib/server/env';
-import { fetchMyChannelId } from '$lib/server/youtube';
+} from '#lib/server/auth.js';
+import { PUBLIC_APP_URL } from '#lib/server/env.js';
+import { fetchMyChannelId } from '#lib/server/youtube.js';
 
 // ===================================================================
 // Rate limiting

@@ -35,7 +35,7 @@
  * so they'll be retried on the next request.
  */
 
-import type { VideoItem } from '$lib/types.js';
+import type { VideoItem } from '#lib/types.js';
 import { redisMGet, redisMSet } from './redis.js';
 
 /**

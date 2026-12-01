@@ -7,9 +7,9 @@
  */
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getPlaylist, getPlaylistVideos } from '$lib/server/youtube';
-import { filterOutShorts, filterOutBrokenVideos } from '$lib/server/shorts';
-import type { VideoItem } from '$lib/types';
+import { getPlaylist, getPlaylistVideos } from '#lib/server/youtube.js';
+import { filterOutShorts, filterOutBrokenVideos } from '#lib/server/shorts.js';
+import type { VideoItem } from '#lib/types.js';
 
 /** Minimum filtered videos to collect before displaying. */
 const TARGET_INITIAL_VIDEOS = 12;

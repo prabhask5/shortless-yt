@@ -6,7 +6,7 @@
 	since playlists rarely change.
 -->
 <script lang="ts">
-	import PlaylistCard from '$lib/components/PlaylistCard.svelte';
+	import PlaylistCard from '#lib/components/PlaylistCard.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

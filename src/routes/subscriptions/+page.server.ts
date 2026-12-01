@@ -6,10 +6,10 @@
  */
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { PaginatedResult, VideoItem, ChannelItem } from '$lib/types';
-import { getSubscriptions, getSubscriptionFeed } from '$lib/server/youtube';
-import type { SubFeedCursor } from '$lib/server/youtube';
-import { filterOutShorts, filterOutBrokenVideos } from '$lib/server/shorts';
+import type { PaginatedResult, VideoItem, ChannelItem } from '#lib/types.js';
+import { getSubscriptions, getSubscriptionFeed } from '#lib/server/youtube.js';
+import type { SubFeedCursor } from '#lib/server/youtube.js';
+import { filterOutShorts, filterOutBrokenVideos } from '#lib/server/shorts.js';
 
 const TARGET_INITIAL_VIDEOS = 12;
 
