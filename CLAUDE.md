@@ -1,6 +1,17 @@
+# Shortless YouTube
+
+Context for anyone, person or AI, who works on this code. `README.md` is for users; `docs/development.md` has the commands. This file is the architecture and the reasons behind it.
+
+## Rules
+
+- **Tests live in `tests/`**, and every test file must be matched by a stage in `tests/ci.toml` (the CI sync check fails otherwise). Server logic is unit-tested with Vitest against fakes of Redis and `fetch` (`tests/unit/`); never call the real YouTube API from a test.
+- **Quota is the budget.** Every new YouTube call needs a cache entry and a TTL from the table below, and goes through `youtubeApiFetch` (quota exhaustion fails fast for everyone).
+- **Shorts detection fails open for the probe, closed for duration:** a failed or rate-limited probe keeps the video and is never cached; anything 60 s or shorter is always removed.
+- `npm run format:check`, `npm run lint`, `npm run check` and `npm test` must pass; `knip` finds dead code (`npm run validate`).
+
 # Architecture
 
-A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, deployed on Vercel serverless, with a multi-layer caching system (in-memory L1 + Upstash Redis L2 + smart revalidation) designed to stay under the YouTube Data API's 10,000 units/day quota while keeping perceived load times near-instant.
+A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, run as one Node container (adapter-node) with a multi-layer caching system (in-memory L1 + Redis L2 + smart revalidation) designed to stay under the YouTube Data API's 10,000 units/day quota while keeping perceived load times near-instant.
 
 ## Table of Contents
 
@@ -22,7 +33,7 @@ A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, deployed on Ve
 
 ```
 ┌──────────────┐     ┌─────────────────────────────────────────────────┐
-│   Browser    │     │              Vercel Serverless                  │
+│   Browser    │     │              Node container (adapter-node)      │
 │              │     │                                                 │
 │  SvelteKit   │────▶│  hooks.server.ts (rate limit + session hydrate) │
 │  client +    │     │        │                                        │
@@ -49,7 +60,7 @@ A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, deployed on Ve
 
 **Key constraint:** The YouTube Data API quota is 10,000 units/day. A single search costs 100 units. A video detail lookup costs 1 unit per video. Every design decision in this system is shaped by that budget.
 
-**Tech stack:** SvelteKit 2, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, Vercel serverless, Upstash Redis, `@vite-pwa/sveltekit`.
+**Tech stack:** SvelteKit 2, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, Node (adapter-node) in Docker, Redis (optional), `@vite-pwa/sveltekit`.
 
 ---
 
@@ -202,7 +213,7 @@ Applied to: `searchVideos`, `getTrending`, `getPlaylistVideos`, `getComments`, `
 `getVideoDetails(ids[])`, `getChannelDetails(ids[])`, and `getPlaylistDetails(ids[])` follow the same three-layer lookup:
 
 1. **L1 (in-memory):** Check `publicCache.get("video:{id}")` for each ID
-2. **L2 (Redis MGET):** All L1 misses are batch-fetched in a single `warmBatchFromRedis()` call — one HTTP round trip regardless of how many IDs are missing. Hits are promoted back to L1.
+2. **L2 (Redis MGET):** All L1 misses are batch-fetched in a single `warmBatchFromRedis()` call — one round trip regardless of how many IDs are missing. Hits are promoted back to L1.
 3. **API:** Batch-fetch remaining IDs in groups of 50 (YouTube's max per request)
 
 This means if 20 videos are requested and 15 are in L1, 3 are in Redis, only 2 hit the YouTube API — and the Redis lookup is a single MGET rather than 5 individual GETs. Per-ID caching is the cornerstone of cross-endpoint data sharing: a video encountered through trending, search, a channel page, or a playlist all maps to the same `video:{id}` cache entry.
@@ -222,7 +233,7 @@ This is used in three hot paths:
 - **Subscription feed resume** — warm all channels' current-page batches before resuming the k-way merge
 - **Curated pool builder** — warm page-1 batches from Redis before starting the deep crawl
 
-Without this, a 50-channel subfeed load on a cold serverless start would issue 50 sequential Redis GETs (~250ms). With MGET, it's 1 call (~5ms).
+Without this, a 50-channel subfeed load after a restart would issue 50 sequential Redis GETs (~250ms). With MGET, it's 1 call (~5ms).
 
 ### Autocomplete
 
@@ -234,7 +245,7 @@ Without this, a 50-channel subfeed load on a cold serverless start would issue 5
 
 ### Design Motivation
 
-On Vercel serverless, each function invocation runs in an isolated container. In-memory state only persists while the container is "warm" (typically 5–15 minutes of inactivity). A pure in-memory cache has low hit rates because cold starts are frequent. Redis provides persistence across all invocations but adds ~1–5ms latency per call.
+The app runs as one long-lived Node process, so the in-memory L1 is warm for as long as the container runs; it is lost on every redeploy or restart. Redis (L2) survives those, and is shared if several containers run.
 
 **Solution:** Two-layer cache with stale-while-revalidate semantics. L1 (in-memory) handles hot-path reads with zero latency. L2 (Redis) catches cold starts. Smart revalidation avoids redundant full re-fetches when data hasn't changed.
 
@@ -266,19 +277,19 @@ After `expiresAt`, the entry is evicted and a full fetch is required.
 ```
 
 - **L1:** `Map<string, {data, freshUntil, expiresAt}>`. Lazy eviction on read + background sweep every 5 minutes. Data lives for **3x nominal TTL** — this is the stale-while-revalidate window.
-- **L2:** Upstash Redis via HTTP. Data lives for **2x nominal TTL** — longer than fresh window so cold starts still hit Redis. Reads are awaited; writes are fire-and-forget (don't block the response).
+- **L2:** Redis over TCP (`REDIS_URL`). Data lives for **2x nominal TTL** — longer than fresh window so cold starts still hit Redis. Reads are awaited; writes are fire-and-forget (don't block the response).
 - **Promotion:** On L2 hit, the value is written to L1 as fresh (it's within Redis TTL, so it's recent enough).
 - **Two singletons:** `publicCache` (prefix `pub:`) for shared data, `userCache` (prefix `usr:`) for per-session data.
 - **Graceful degradation:** If Redis is not configured (local dev), all Redis operations are no-ops. The system behaves as pure L1.
 
-### `src/lib/server/redis.ts` — Upstash Client
+### `src/lib/server/redis.ts` — Redis client
 
 - Lazily initialized on first use
-- Checks three env var names in order: `SHORTLESS_YT_CACHE_KV_URL`, `UPSTASH_REDIS_REST_URL`, `KV_REST_API_URL` (compatible with Vercel KV naming)
-- `redisMGet(keys[])` — batch-fetches multiple keys in one HTTP round trip. Used heavily by `warmBatchFromRedis` to collapse N individual GETs into 1 — critical for subfeed (50+ channels) and detail fetchers.
+- Connects with `REDIS_URL` (e.g. `redis://redis:6379/0`); without it there is no L2. Every call is best-effort: while Redis is down reads miss and writes are dropped, so an outage costs cache hits, never a request.
+- `redisMGet(keys[])` — batch-fetches multiple keys in one round trip. Used heavily by `warmBatchFromRedis` to collapse N individual GETs into 1 — critical for subfeed (50+ channels) and detail fetchers.
 - `redisMSet(entries[])` — batch-writes via Redis pipeline (fire-and-forget)
 - All operations are wrapped in try/catch — Redis failures never crash the app
-- **Circuit breaker:** If Redis returns a rate limit or daily quota error, `redisDisabledUntil` is set to `now + 5 minutes`. All subsequent Redis calls short-circuit (return null/empty) for that window. This prevents Redis quota exhaustion from cascading into a flood of YouTube API calls. The breaker resets automatically after 5 minutes.
+- **While Redis is down** the client reports itself unavailable (`isRedisAvailable()`, also shown by `/api/health`), so calls skip Redis immediately instead of queueing; it reconnects in the background.
 
 ### TTL Values
 
@@ -320,7 +331,7 @@ user:subfeed:plids:<channelId>  — all uploads playlist IDs for a user's subscr
 user:curatedpool:<channelId>    — shuffled video ID pool for curated home feed (30-day TTL)
 user:playlists:<channelId>:     — paginated user playlist results
 user:myplaylists:<channelId>    — filtered flat list of user-created playlists
-short2:abc123                   — shorts detection result (Redis only)
+short:abc123                    — shorts detection result (Redis only)
 ```
 
 ### Cache Unification Strategy
@@ -475,7 +486,7 @@ Layer 2: L1 in-memory cache (free, sync)
   │  FIFO eviction: oldest 10% removed when full
   │
   ▼
-Layer 3: L2 Redis batch lookup (1 HTTP call, ~1-5ms)
+Layer 3: L2 Redis batch lookup (1 round trip, ~1 ms)
   │  Single MGET for ALL L1 misses at once
   │  Hits promoted back to L1
   │
@@ -491,7 +502,7 @@ Output: VideoItem[] (Shorts removed)
 
 **Fail-safe:** On probe timeout or network error, the video is **kept** (not removed). It's safer to occasionally show a Short than to hide legitimate content. Failed probes and unexpected status codes (429, 403) are NOT cached, so they retry on the next request. This prevents "cache poisoning" where a rate-limited response permanently marks a Short as non-Short.
 
-**Why batch Redis before probing?** On a cold serverless start, L1 is empty. Without L2, every video in a 50-item page would trigger a HEAD probe (~3s each, even with concurrency). With Redis MGET, most videos resolve in a single ~2ms HTTP call, and only truly unknown videos need probing.
+**Why batch Redis before probing?** After a restart, L1 is empty. Without L2, every video in a 50-item page would trigger a HEAD probe (~3s each, even with concurrency). With Redis MGET, most videos resolve in a single ~1 ms round trip, and only truly unknown videos need probing.
 
 ### `filterOutBrokenVideos(videos[])` — Pre-Filter
 
@@ -638,7 +649,7 @@ Per-IP sliding-window rate limiter in `hooks.server.ts`:
 - **Cleanup:** Background interval every 2 minutes sweeps stale entries
 - **Rejection:** 429 JSON response with `Retry-After: 60` header
 
-**Caveat on serverless:** Each Vercel function instance has its own rate limit map. A determined attacker could bypass this by hitting different instances. This is documented as best-effort; for hard guarantees, Upstash Redis rate limiting would be needed.
+**Caveat:** the rate limit map is per process. With several containers, a client could spread its requests across them. This is documented as best-effort; for hard guarantees, the limit would have to live in Redis.
 
 ---
 
@@ -680,7 +691,7 @@ src/
 │   ├── server/
 │   │   ├── youtube.ts           # YouTube API client (all API calls + smart revalidation)
 │   │   ├── cache.ts             # Two-layer TTL cache (L1 + L2 + stale-while-revalidate + warmBatchFromRedis)
-│   │   ├── redis.ts             # Upstash Redis client (MGET/MSET batching + circuit breaker)
+│   │   ├── redis.ts             # Redis client (MGET/MSET batching, best-effort)
 │   │   ├── shorts.ts            # Shorts detection + broken video filtering pipeline
 │   │   ├── auth.ts              # OAuth2 + AES-256-GCM sessions
 │   │   └── env.ts               # Typed env var accessors

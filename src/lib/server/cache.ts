@@ -1,16 +1,15 @@
 /**
- * @fileoverview Two-layer TTL cache: in-memory L1 + Upstash Redis L2.
+ * @fileoverview Two-layer TTL cache: in-memory L1 + Redis L2.
  *
  * The YouTube Data API v3 imposes a strict daily quota (default 10,000 units).
  * Aggressive caching is essential to stay under the limit.
  *
- * **L1 (in-memory):** Fast, zero-latency reads within a single serverless
- * invocation. On Vercel, this only lives as long as the warm instance (~5-15
- * minutes of inactivity). Serves as a hot cache for repeated reads within
+ * **L1 (in-memory):** Fast, zero-latency reads within this process. It lives as long as the container
+ * runs and is lost on every restart or redeploy. Serves as a hot cache for repeated reads within
  * the same request or closely-spaced requests hitting the same instance.
  *
- * **L2 (Upstash Redis):** Persists across all serverless invocations.
- * Accessed via HTTP (~1-5ms latency). When L1 misses, L2 is checked.
+ * **L2 (Redis):** Survives restarts and is shared between containers.
+ * Accessed over TCP (~1 ms). When L1 misses, L2 is checked.
  * On L2 hit, the value is promoted back into L1. On L2 miss, the caller
  * fetches fresh data and writes to both layers.
  *
@@ -42,7 +41,7 @@ interface CacheEntry<T> {
 }
 
 /**
- * A two-layer key-value cache: in-memory L1 with Upstash Redis L2.
+ * A two-layer key-value cache: in-memory L1 with Redis L2.
  *
  * L1 entries are lazily evicted on read (if hard-expired) and periodically
  * swept by a background interval. L2 entries are managed by Redis TTL.

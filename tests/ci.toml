@@ -1,0 +1,37 @@
+# CI stages for the shared pipeline (github.com/prabhask5/standards, README "tests/ci.toml").
+version = 1
+
+[defaults]
+setup = ["node"]
+before = ["npm ci"]
+
+[quick]
+run = ["npm run format:check", "npm run lint", "npm run check"]
+
+[[stage]]
+name = "static"
+retry = 0
+run = ["npm run format:check", "npm run lint", "npm run check", "npx knip"]
+
+[[stage]]
+name = "unit"
+run = "npm test"
+covers = ["tests/unit/**/*.test.ts"]
+
+[[stage]]
+name = "build"
+retry = 0
+run = "npm run build"
+
+[[stage]]
+name = "extension"
+retry = 0
+before = ["cd extension && npm ci"]
+run = ["cd extension && npm run typecheck", "cd extension && npm run build"]
+
+[[stage]]
+name = "image"
+setup = ["buildx"]
+before = []
+run = "tests/image.test.sh"
+covers = ["tests/image.test.sh"]
