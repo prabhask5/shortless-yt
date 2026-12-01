@@ -11,7 +11,7 @@ Install the browser extension through the links below (more information about th
 | Chrome  | [Chrome Web Store](https://chromewebstore.google.com/detail/shortless-youtube/gbhekjekjjjepnnbbfipfbiobndblpaa) |
 | Firefox | [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/shortless-youtube/)                            |
 
-> **[Read the Architecture Deep Dive →](CLAUDE.md#architecture)** — caching strategy, smart revalidation, shorts detection pipeline, auth flow, quota optimizations, and system design decisions.
+> **[Read the Architecture Deep Dive →](ARCHITECTURE.md)** — caching strategy, smart revalidation, shorts detection pipeline, auth flow, quota optimizations, and system design decisions.
 
 ## Projects
 
