@@ -57,26 +57,19 @@ A Chrome/Firefox extension that removes all traces of Shorts from youtube.com. C
 - No data collection, no external requests
 - Works on desktop browsers
 
+## Self-hosting
+
+The app is one container (`Dockerfile`, port 3000, health check at `/api/health`). It needs a YouTube Data API key and Google OAuth credentials (`.env.example` lists every variable). `REDIS_URL` is optional but recommended: a cache shared across restarts saves much of the daily API quota.
+
+```bash
+docker build -t shortless-yt .
+docker run -p 3000:3000 --env-file .env shortless-yt
+```
+
 ## Development
 
-### PWA App
-
-```bash
-npm install
-npm run dev              # Start dev server
-npm run build            # Production build
-npm run validate         # Type check + lint + dead code detection
-npm run cleanup          # Format all files
-```
-
-### Browser Extension
-
-```bash
-cd extension
-npm install
-npm run build            # Build for Chrome + Firefox
-```
+See [docs/development.md](docs/development.md).
 
 ## License
 
-MIT
+[MIT](LICENSE)

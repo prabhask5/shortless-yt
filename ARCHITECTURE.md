@@ -1,6 +1,8 @@
-# Architecture
+# Shortless YouTube: architecture
 
-A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, deployed on Vercel serverless, with a multi-layer caching system (in-memory L1 + Upstash Redis L2 + smart revalidation) designed to stay under the YouTube Data API's 10,000 units/day quota while keeping perceived load times near-instant.
+A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, run as one Node container (adapter-node) with a multi-layer caching system (in-memory L1 + Redis L2 + smart revalidation) designed to stay under the YouTube Data API's 10,000 units/day quota while keeping perceived load times near-instant.
+
+It has two halves: the **web app** (a SvelteKit PWA that proxies the YouTube Data API and filters Shorts server-side) and the **browser extension** (which removes Shorts from youtube.com itself). This document explains every part of both in full technical depth: how it works, why it is built that way, and what it costs.
 
 ## Table of Contents
 
@@ -15,6 +17,12 @@ A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, deployed on Ve
 - [Rate Limiting](#rate-limiting)
 - [Service Worker / PWA](#service-worker--pwa)
 - [Content Security Policy](#content-security-policy)
+- [Browser Extension](#browser-extension)
+- [Infrastructure and Deployment](#infrastructure-and-deployment)
+- [Testing and CI](#testing-and-ci)
+- [Project Structure](#project-structure)
+- [Limits and Future Work](#limits-and-future-work)
+- [Glossary](#glossary)
 
 ---
 
@@ -22,7 +30,7 @@ A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, deployed on Ve
 
 ```
 ┌──────────────┐     ┌─────────────────────────────────────────────────┐
-│   Browser    │     │              Vercel Serverless                  │
+│   Browser    │     │              Node container (adapter-node)      │
 │              │     │                                                 │
 │  SvelteKit   │────▶│  hooks.server.ts (rate limit + session hydrate) │
 │  client +    │     │        │                                        │
@@ -49,7 +57,7 @@ A YouTube frontend that filters out Shorts. SvelteKit + Svelte 5, deployed on Ve
 
 **Key constraint:** The YouTube Data API quota is 10,000 units/day. A single search costs 100 units. A video detail lookup costs 1 unit per video. Every design decision in this system is shaped by that budget.
 
-**Tech stack:** SvelteKit 2, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, Vercel serverless, Upstash Redis, `@vite-pwa/sveltekit`.
+**Tech stack:** SvelteKit 2, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, Node (adapter-node) in Docker, Redis (optional), `@vite-pwa/sveltekit`.
 
 ---
 
@@ -202,7 +210,7 @@ Applied to: `searchVideos`, `getTrending`, `getPlaylistVideos`, `getComments`, `
 `getVideoDetails(ids[])`, `getChannelDetails(ids[])`, and `getPlaylistDetails(ids[])` follow the same three-layer lookup:
 
 1. **L1 (in-memory):** Check `publicCache.get("video:{id}")` for each ID
-2. **L2 (Redis MGET):** All L1 misses are batch-fetched in a single `warmBatchFromRedis()` call — one HTTP round trip regardless of how many IDs are missing. Hits are promoted back to L1.
+2. **L2 (Redis MGET):** All L1 misses are batch-fetched in a single `warmBatchFromRedis()` call — one round trip regardless of how many IDs are missing. Hits are promoted back to L1.
 3. **API:** Batch-fetch remaining IDs in groups of 50 (YouTube's max per request)
 
 This means if 20 videos are requested and 15 are in L1, 3 are in Redis, only 2 hit the YouTube API — and the Redis lookup is a single MGET rather than 5 individual GETs. Per-ID caching is the cornerstone of cross-endpoint data sharing: a video encountered through trending, search, a channel page, or a playlist all maps to the same `video:{id}` cache entry.
@@ -222,7 +230,7 @@ This is used in three hot paths:
 - **Subscription feed resume** — warm all channels' current-page batches before resuming the k-way merge
 - **Curated pool builder** — warm page-1 batches from Redis before starting the deep crawl
 
-Without this, a 50-channel subfeed load on a cold serverless start would issue 50 sequential Redis GETs (~250ms). With MGET, it's 1 call (~5ms).
+Without this, a 50-channel subfeed load after a restart would issue 50 sequential Redis GETs (~250ms). With MGET, it's 1 call (~5ms).
 
 ### Autocomplete
 
@@ -234,7 +242,7 @@ Without this, a 50-channel subfeed load on a cold serverless start would issue 5
 
 ### Design Motivation
 
-On Vercel serverless, each function invocation runs in an isolated container. In-memory state only persists while the container is "warm" (typically 5–15 minutes of inactivity). A pure in-memory cache has low hit rates because cold starts are frequent. Redis provides persistence across all invocations but adds ~1–5ms latency per call.
+The app runs as one long-lived Node process, so the in-memory L1 is warm for as long as the container runs; it is lost on every redeploy or restart. Redis (L2) survives those, and is shared if several containers run.
 
 **Solution:** Two-layer cache with stale-while-revalidate semantics. L1 (in-memory) handles hot-path reads with zero latency. L2 (Redis) catches cold starts. Smart revalidation avoids redundant full re-fetches when data hasn't changed.
 
@@ -266,19 +274,19 @@ After `expiresAt`, the entry is evicted and a full fetch is required.
 ```
 
 - **L1:** `Map<string, {data, freshUntil, expiresAt}>`. Lazy eviction on read + background sweep every 5 minutes. Data lives for **3x nominal TTL** — this is the stale-while-revalidate window.
-- **L2:** Upstash Redis via HTTP. Data lives for **2x nominal TTL** — longer than fresh window so cold starts still hit Redis. Reads are awaited; writes are fire-and-forget (don't block the response).
+- **L2:** Redis over TCP (`REDIS_URL`). Data lives for **2x nominal TTL** — longer than fresh window so cold starts still hit Redis. Reads are awaited; writes are fire-and-forget (don't block the response).
 - **Promotion:** On L2 hit, the value is written to L1 as fresh (it's within Redis TTL, so it's recent enough).
 - **Two singletons:** `publicCache` (prefix `pub:`) for shared data, `userCache` (prefix `usr:`) for per-session data.
 - **Graceful degradation:** If Redis is not configured (local dev), all Redis operations are no-ops. The system behaves as pure L1.
 
-### `src/lib/server/redis.ts` — Upstash Client
+### `src/lib/server/redis.ts` — Redis client
 
 - Lazily initialized on first use
-- Checks three env var names in order: `SHORTLESS_YT_CACHE_KV_URL`, `UPSTASH_REDIS_REST_URL`, `KV_REST_API_URL` (compatible with Vercel KV naming)
-- `redisMGet(keys[])` — batch-fetches multiple keys in one HTTP round trip. Used heavily by `warmBatchFromRedis` to collapse N individual GETs into 1 — critical for subfeed (50+ channels) and detail fetchers.
+- Connects with `REDIS_URL` (e.g. `redis://redis:6379/0`); without it there is no L2. Every call is best-effort: while Redis is down reads miss and writes are dropped, so an outage costs cache hits, never a request.
+- `redisMGet(keys[])` — batch-fetches multiple keys in one round trip. Used heavily by `warmBatchFromRedis` to collapse N individual GETs into 1 — critical for subfeed (50+ channels) and detail fetchers.
 - `redisMSet(entries[])` — batch-writes via Redis pipeline (fire-and-forget)
 - All operations are wrapped in try/catch — Redis failures never crash the app
-- **Circuit breaker:** If Redis returns a rate limit or daily quota error, `redisDisabledUntil` is set to `now + 5 minutes`. All subsequent Redis calls short-circuit (return null/empty) for that window. This prevents Redis quota exhaustion from cascading into a flood of YouTube API calls. The breaker resets automatically after 5 minutes.
+- **While Redis is down** the client reports itself unavailable (`isRedisAvailable()`, also shown by `/api/health`), so calls skip Redis immediately instead of queueing; it reconnects in the background.
 
 ### TTL Values
 
@@ -320,7 +328,7 @@ user:subfeed:plids:<channelId>  — all uploads playlist IDs for a user's subscr
 user:curatedpool:<channelId>    — shuffled video ID pool for curated home feed (30-day TTL)
 user:playlists:<channelId>:     — paginated user playlist results
 user:myplaylists:<channelId>    — filtered flat list of user-created playlists
-short2:abc123                   — shorts detection result (Redis only)
+short:abc123                    — shorts detection result (Redis only)
 ```
 
 ### Cache Unification Strategy
@@ -475,7 +483,7 @@ Layer 2: L1 in-memory cache (free, sync)
   │  FIFO eviction: oldest 10% removed when full
   │
   ▼
-Layer 3: L2 Redis batch lookup (1 HTTP call, ~1-5ms)
+Layer 3: L2 Redis batch lookup (1 round trip, ~1 ms)
   │  Single MGET for ALL L1 misses at once
   │  Hits promoted back to L1
   │
@@ -491,7 +499,7 @@ Output: VideoItem[] (Shorts removed)
 
 **Fail-safe:** On probe timeout or network error, the video is **kept** (not removed). It's safer to occasionally show a Short than to hide legitimate content. Failed probes and unexpected status codes (429, 403) are NOT cached, so they retry on the next request. This prevents "cache poisoning" where a rate-limited response permanently marks a Short as non-Short.
 
-**Why batch Redis before probing?** On a cold serverless start, L1 is empty. Without L2, every video in a 50-item page would trigger a HEAD probe (~3s each, even with concurrency). With Redis MGET, most videos resolve in a single ~2ms HTTP call, and only truly unknown videos need probing.
+**Why batch Redis before probing?** After a restart, L1 is empty. Without L2, every video in a 50-item page would trigger a HEAD probe (~3s each, even with concurrency). With Redis MGET, most videos resolve in a single ~1 ms round trip, and only truly unknown videos need probing.
 
 ### `filterOutBrokenVideos(videos[])` — Pre-Filter
 
@@ -638,7 +646,7 @@ Per-IP sliding-window rate limiter in `hooks.server.ts`:
 - **Cleanup:** Background interval every 2 minutes sweeps stale entries
 - **Rejection:** 429 JSON response with `Retry-After: 60` header
 
-**Caveat on serverless:** Each Vercel function instance has its own rate limit map. A determined attacker could bypass this by hitting different instances. This is documented as best-effort; for hard guarantees, Upstash Redis rate limiting would be needed.
+**Caveat:** the rate limit map is per process. With several containers, a client could spread its requests across them. This is documented as best-effort; for hard guarantees, the limit would have to live in Redis.
 
 ---
 
@@ -669,6 +677,59 @@ Configured declaratively in `svelte.config.js`:
 
 ---
 
+## Browser Extension
+
+The second half of the project (`extension/`) removes Shorts from youtube.com itself, for people who keep using YouTube's own site. It is a Manifest V3 extension for Chrome (109+) and Firefox, written in TypeScript with no runtime dependencies, and it makes **no network requests and stores nothing**. It only needs `declarativeNetRequest` and host access to `*.youtube.com`.
+
+It works in four layers, from cheapest and earliest to most thorough. Each layer exists because the one before it misses something:
+
+| Layer               | File                                              | When it acts                                                                 | What it catches                                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Network redirect | `src/rules.json` (declarativeNetRequest)          | before the request leaves the browser                                        | a full page load of `/shorts/<id>` becomes `/watch?v=<id>` (regex `^https?://(?:www\.)?youtube\.com/shorts/([a-zA-Z0-9_-]{11})`, `main_frame` only)                                                                                                                                                                                          |
+| 2. CSS              | `src/shortless.css`, injected at `document_start` | before the first paint                                                       | shelves (`ytd-reel-shelf-renderer`, `ytd-rich-shelf-renderer[is-shorts]`), Shorts-badged thumbnails, the sidebar and mini-guide entry, the channel tab, filter chips, notifications, "Shorts remixing this video", "Latest Shorts from …" in search, and m.youtube.com equivalents, all with `display: none !important` (often via `:has()`) |
+| 3. DOM cleanup      | `src/shortless.ts`                                | a `MutationObserver` on the whole document, debounced to one pass per 150 ms | what CSS can't express, such as elements identified by localized text ("Shorts") or by a `/shorts/` link inside a renderer, and engines without `:has()`                                                                                                                                                                                     |
+| 4. SPA interception | `src/shortless.ts`                                | YouTube's own `yt-navigate-start` / `yt-navigate-finish` events              | client-side navigation to a Short, which never reaches the network layer; redirected with `location.replace` so the Short is not in history                                                                                                                                                                                                  |
+
+Details that matter:
+
+- **No flash.** The content script and CSS run at `document_start`, and the script's first act is a synchronous check of `location.pathname`. A Shorts URL is replaced before the DOM exists.
+- **No feedback loop.** `isRunningCleanup` ignores the observer's notifications caused by the cleanup's own changes. Without it, hiding elements would schedule another pass forever.
+- **Hiding, not removing.** Elements get `style.display = 'none'` rather than being detached, because YouTube's Polymer components keep references to their nodes and break when nodes vanish.
+- **The Shorts player itself.** If a Shorts player page is ever rendered, wheel, touch-move and ArrowUp/ArrowDown/PageUp/PageDown events are cancelled (`capture: true`, `passive: false`), so the endless swipe to the next Short does nothing.
+- **Build** (`build.js`): `tsc` compiles `src/*.ts` into `compiled/`, then each target (`dist-chrome/`, `dist-firefox/`) gets the JS, CSS, rules, icons and its own manifest (`manifests/chrome.json` declares a service worker, Firefox 142+ a background script, with `browser_specific_settings.gecko`). `release.js` packages the zips for the stores.
+- The service worker (`background.ts`) only logs install and update events; all the work is declarative or in the content script, so there's nothing for a sleeping worker to miss.
+
+## Infrastructure and Deployment
+
+```
+Browser ──HTTPS──▶ reverse proxy (TLS) ──HTTP──▶ container :3000 (node build) ──TCP──▶ Redis (optional)
+                                                     │
+                                                     ├──▶ YouTube Data API v3 (API key / OAuth bearer)
+                                                     ├──▶ youtube.com/shorts/<id> (HEAD probes)
+                                                     └──▶ oauth2.googleapis.com (token exchange, refresh, revoke)
+```
+
+- **Build** (`Dockerfile`): two stages on `node:22-bookworm-slim`. The first runs `npm ci`, `vite build` (SvelteKit with `@sveltejs/adapter-node`, which emits a standalone Node server in `build/`) and `npm prune --omit=dev`. The runtime stage copies only `build/`, the production `node_modules` and `package.json`, and runs `node build` as the unprivileged `node` user on port 3000.
+- **Behind a proxy:** `PROTOCOL_HEADER=x-forwarded-proto` and `HOST_HEADER=x-forwarded-host` make SvelteKit build correct absolute URLs (OAuth redirects, CSRF origin checks) when TLS ends at the proxy.
+- **Health:** `GET /api/health` returns `{"status":"ok","redis":<connected>}` with `Cache-Control: no-store`. The image's `HEALTHCHECK` calls it every 30 s with Node's built-in `fetch` (no curl in the image). It reports Redis but stays `ok` without it, because the app works without Redis.
+- **Configuration** is environment only (`.env.example`): `YOUTUBE_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `PUBLIC_APP_URL`, optional `REDIS_URL`. Values are read lazily on first use (`env.ts`), so the container starts and is healthy before it is configured, and a build never needs secrets.
+- **State:** none in the container. Sessions live in the encrypted cookie, caches in memory and Redis, so containers can be replaced or multiplied freely (with the per-process caveats in Rate Limiting).
+- **Deploys** build this `Dockerfile` on every merge to `main` (in production: a Dokploy application with automatic deploys, which reports each deploy to GitHub's Deployments).
+- **Static assets and the service worker** are fingerprinted by Vite and precached by Workbox, so a deploy is picked up by installed PWAs through the "Update available" prompt rather than by surprise.
+
+## Testing and CI
+
+| Layer         | Where                                                   | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit (Vitest) | `tests/unit/*.test.ts`, config `tests/vitest.config.ts` | Shorts filtering (every duration rule, probe status handling, that rate-limited probes are never cached, Redis answers reused, at most 10 probes in flight), the broken-video filter, session encryption (round trip, tampering, wrong key, malformed cookies), the OAuth URL and state, the TTL cache (fresh/stale/expired timing with fake timers, refresh, Redis promotion, batch warming), `getVideoDetails` (normalization, batches of 50, per-ID caching, quota exhaustion failing fast), `/api/health` |
+| Image         | `tests/image.test.sh`                                   | the production image builds, starts with no configuration, is healthy and runs as non-root                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Static        | `npm run format:check`, `lint`, `check`, `knip`         | formatting, ESLint, `svelte-check` types, and no unused files, exports or dependencies                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Extension     | `extension: npm run typecheck && npm run build`         | the content script and worker compile and both browser bundles assemble                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+The unit tests run the server modules outside SvelteKit. `tests/vitest.config.ts` maps `$lib` to `src/lib` and `$env/dynamic/*` to a stub over `process.env`. Redis and `fetch` are replaced per test (`vi.mock`, `vi.stubGlobal`), and modules with state (the Shorts cache, the quota flag) are re-imported fresh for each test with `vi.resetModules()`. Nothing reaches YouTube or Google.
+
+CI is the shared pipeline from [prabhask5/standards](https://github.com/prabhask5/standards), configured by `tests/ci.toml`. The stages `static`, `unit`, `build`, `extension` and `image` run in parallel on every pull request. A failed stage is retried once and reported as flaky if it then passes, and `ci / required` must be green to merge. Its sync check fails the build if a test file under `tests/` isn't run by any stage. Locally, `.githooks/pre-push` runs Prettier, ESLint and svelte-check before every push.
+
 ## Project Structure
 
 ```
@@ -680,7 +741,7 @@ src/
 │   ├── server/
 │   │   ├── youtube.ts           # YouTube API client (all API calls + smart revalidation)
 │   │   ├── cache.ts             # Two-layer TTL cache (L1 + L2 + stale-while-revalidate + warmBatchFromRedis)
-│   │   ├── redis.ts             # Upstash Redis client (MGET/MSET batching + circuit breaker)
+│   │   ├── redis.ts             # Redis client (MGET/MSET batching, best-effort)
 │   │   ├── shorts.ts            # Shorts detection + broken video filtering pipeline
 │   │   ├── auth.ts              # OAuth2 + AES-256-GCM sessions
 │   │   └── env.ts               # Typed env var accessors
@@ -718,3 +779,20 @@ src/
         ├── comments/            # Comment pagination
         └── auth/                # Login, callback, logout
 ```
+
+## Limits and Future Work
+
+- **The quota is shared by every user** of an instance: 10,000 units a day. A search costs 100, so heavy searching is the first thing to exhaust it; the caching exists to push that ceiling out, not to remove it.
+- **Shorts detection depends on YouTube's `/shorts/` behaviour** (200 vs 303). If YouTube changes it, the duration rules still remove everything 60 s or shorter, but 61–180 s Shorts would leak until the probe is updated.
+- **Rate limits and the L1 caches are per process.** Running several containers multiplies both; Redis-backed limits would be the next step.
+- **The extension follows YouTube's markup**, which changes without notice; its selectors are the part most likely to need updates.
+
+## Glossary
+
+- **Short**: a vertical video of at most 60 s that YouTube serves under `/shorts/<id>`.
+- **L1 / L2**: the in-memory cache of one process / the Redis cache shared by all.
+- **Fresh / stale / expired**: within the TTL / between 1× and 3× the TTL (served, then revalidated) / past 3× (refetched).
+- **Head check**: a 1-unit API call that tells whether a cached list changed, before paying for a refetch.
+- **Unit**: YouTube Data API quota currency; 10,000 a day per project.
+- **Uploads playlist**: the hidden playlist (`UU…`) of every channel's uploads; the only way to list a channel's videos.
+- **Singleflight**: sharing one in-flight request among concurrent callers that ask for the same thing.

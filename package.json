@@ -7,10 +7,12 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"prepare": "husky",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"validate": "npm run check && eslint . && knip",
-		"cleanup": "prettier --write ."
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"lint": "eslint .",
+		"test": "svelte-kit sync && vitest run --config tests/vitest.config.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -22,7 +24,6 @@
 		"eslint": "^10.0.2",
 		"eslint-plugin-svelte": "^3.15.0",
 		"globals": "^17.3.0",
-		"husky": "^9.1.7",
 		"knip": "^5.85.0",
 		"prettier": "^3.8.1",
 		"prettier-plugin-svelte": "^3.5.0",
@@ -32,9 +33,11 @@
 		"tailwindcss": "^4.2.1",
 		"typescript": "^5.9.3",
 		"typescript-eslint": "^8.56.1",
-		"vite": "^7.3.1"
+		"vite": "^7.3.1",
+		"vitest": "^3.2.7"
 	},
 	"dependencies": {
 		"redis": "^5.12.2"
-	}
+	},
+	"license": "MIT"
 }

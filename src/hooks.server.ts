@@ -13,9 +13,9 @@
  * **2. API rate limiting:**
  * Protects the YouTube API quota (10,000 units/day) by rate-limiting requests
  * to `/api/` endpoints. Uses a per-IP sliding window counter stored in memory.
- * On Vercel serverless, each function instance maintains its own counter — this
- * is imperfect but still effective because popular routes hit the same warm
- * instance and it blocks the most common abuse pattern (scripted rapid requests).
+ * The counter is per process: with several containers a client could spread its
+ * requests across them, but one container (the usual deployment) sees them all, and
+ * it blocks the most common abuse pattern (scripted rapid requests).
  *
  * **3. Content Security Policy (CSP):**
  * Handled natively by SvelteKit via `kit.csp.directives` in `svelte.config.js`,
@@ -63,8 +63,7 @@ const RATE_LIMIT_MAX_REQUESTS = 60;
 /**
  * In-memory rate limit state, keyed by client IP address.
  *
- * On Vercel serverless, this persists across requests to the same warm
- * function instance but resets when the instance is recycled. This is
+ * It lives as long as the process and resets on every restart. This is
  * acceptable — the rate limiter is a best-effort defense, not a guarantee.
  */
 const rateLimitMap = new Map<string, RateLimitEntry>();

@@ -1,0 +1,11 @@
+# Local infrastructure for development: the Redis L2 cache. The app works without it
+# (in-memory cache only); with it, cache behaviour matches production.
+#   docker compose -f dev/compose.yml up -d     then REDIS_URL=redis://127.0.0.1:6379/0 in .env
+services:
+  redis:
+    image: redis:8-alpine
+    ports: ['127.0.0.1:6379:6379']
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s

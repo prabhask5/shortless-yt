@@ -15,7 +15,7 @@
  *
  * **Caching layers:**
  * 1. L1 (in-memory) — data lives for 3x the nominal TTL (stale-while-revalidate).
- * 2. L2 (Redis) — data lives for 2x TTL, persists across serverless restarts.
+ * 2. L2 (Redis) — data lives for 2x TTL, survives restarts.
  * 3. Smart revalidation — on stale L1 hit, a 1-item API call checks if data changed.
  *    If unchanged, the cache TTL is bumped without re-fetching the full dataset.
  *
@@ -1736,7 +1736,7 @@ interface UploadsBatchResult {
 /**
  * Fetch one page of a channel's uploads playlist as lightweight refs.
  * Results are cached in L1+L2 (Redis) so re-fetches on resume and
- * across serverless invocations are free.
+ * across restarts are free.
  */
 async function fetchUploadsBatch(
 	playlistId: string,

@@ -22,12 +22,12 @@
  *
  * **Caching strategy:**
  * Results are cached in three layers:
- * 1. In-memory Map (L1) — zero-latency, same serverless instance only
- * 2. Upstash Redis (L2) — persists across all serverless invocations
+ * 1. In-memory Map (L1) — zero-latency, this process only
+ * 2. Redis (L2) — survives restarts and is shared between containers
  * 3. HEAD probes (L3) — only when both caches miss
  *
  * Before probing, we batch-fetch all unknown video IDs from Redis in a single
- * MGET call (~1-5ms), dramatically reducing HEAD probes on cold serverless starts.
+ * MGET call (~1-5ms), dramatically reducing HEAD probes after a restart.
  *
  * **Fail-safe behavior:**
  * On HEAD probe timeout or network failure, we keep the video (return false)
@@ -41,7 +41,7 @@ import { redisMGet, redisMSet } from './redis.js';
 /**
  * Maximum number of entries in the in-memory shorts detection cache.
  * At ~50 bytes per entry (11-char videoId key + boolean value + Map overhead),
- * 50,000 entries consume roughly 2.5 MB — well within serverless limits.
+ * 50,000 entries consume roughly 2.5 MB — negligible for the process.
  */
 const SHORTS_CACHE_MAX_SIZE = 50_000;
 
@@ -58,7 +58,7 @@ const HEAD_PROBE_TIMEOUT_MS = 3_000;
 /**
  * Maximum number of concurrent HEAD probes.
  * Kept moderate to avoid triggering YouTube's rate limiting from a
- * single Vercel IP. Two batches of 10 is safer than one batch of 20.
+ * single server IP. Two batches of 10 is safer than one batch of 20.
  */
 const HEAD_PROBE_CONCURRENCY = 10;
 
@@ -162,8 +162,8 @@ async function probeIsShort(videoId: string): Promise<boolean> {
  *
  * 1. **Duration pre-filter:** Videos with `duration > 180s` are kept immediately.
  * 2. **Live stream skip:** Zero-duration videos with views are kept (never Shorts).
- * 3. **L1 cache check:** In-memory Map lookup (same serverless instance).
- * 4. **L2 cache check:** Batch Redis MGET for all L1 misses (single HTTP call).
+ * 3. **L1 cache check:** In-memory Map lookup (this process).
+ * 4. **L2 cache check:** Batch Redis MGET for all L1 misses (one round trip).
  * 5. **HEAD probe:** Remaining unknowns are probed via HEAD request.
  *
  * @param videos - Array of video items to filter.
@@ -197,7 +197,7 @@ export async function filterOutShorts(videos: VideoItem[]): Promise<VideoItem[]>
 		}
 	}
 
-	if (toCheck.length === 0) return videos;
+	if (toCheck.length === 0) return videos.filter((_, i) => keep[i]);
 
 	/* Step 1: Check L1 (in-memory) for all candidates. */
 	const needRedis: Array<{ video: VideoItem; index: number }> = [];
