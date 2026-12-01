@@ -6,7 +6,7 @@
  */
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { SESSION_COOKIE_NAME, decryptSession } from '$lib/server/auth';
+import { SESSION_COOKIE_NAME, decryptSession } from '#lib/server/auth.js';
 
 const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 

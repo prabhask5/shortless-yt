@@ -6,7 +6,7 @@
  */
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getCommentReplies } from '$lib/server/youtube';
+import { getCommentReplies } from '#lib/server/youtube.js';
 
 export const GET: RequestHandler = async ({ url }) => {
 	const commentId = url.searchParams.get('commentId');

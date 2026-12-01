@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VideoItem } from '$lib/types.js';
+import type { VideoItem } from '#lib/types.js';
 
 const redis = vi.hoisted(() => ({ store: new Map<string, unknown>(), mset: vi.fn() }));
-vi.mock('$lib/server/redis.js', () => ({
+vi.mock('#lib/server/redis.js', () => ({
 	redisMGet: async (keys: string[]) =>
 		new Map(keys.filter((k) => redis.store.has(k)).map((k) => [k, redis.store.get(k)])),
 	redisMSet: redis.mset
@@ -11,7 +11,7 @@ vi.mock('$lib/server/redis.js', () => ({
 // Fresh module per test: the in-memory cache is module state.
 const load = async () => {
 	vi.resetModules();
-	return import('$lib/server/shorts.js');
+	return import('#lib/server/shorts.js');
 };
 
 const video = (id: string, duration: string, extra: Partial<VideoItem> = {}): VideoItem => ({

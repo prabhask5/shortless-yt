@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const redis = vi.hoisted(() => ({ store: new Map<string, unknown>(), set: vi.fn() }));
-vi.mock('$lib/server/redis.js', () => ({
+vi.mock('#lib/server/redis.js', () => ({
 	redisGet: async (k: string) => redis.store.get(k),
 	redisSet: redis.set,
 	redisMGet: async (keys: string[]) =>
@@ -9,7 +9,7 @@ vi.mock('$lib/server/redis.js', () => ({
 }));
 
 const MIN = 60_000;
-let cache: Awaited<typeof import('$lib/server/cache.js')>['publicCache'];
+let cache: Awaited<typeof import('#lib/server/cache.js')>['publicCache'];
 
 beforeEach(async () => {
 	vi.useFakeTimers();
@@ -17,7 +17,7 @@ beforeEach(async () => {
 	redis.store.clear();
 	redis.set.mockReset();
 	vi.resetModules();
-	cache = (await import('$lib/server/cache.js')).publicCache;
+	cache = (await import('#lib/server/cache.js')).publicCache;
 });
 afterEach(() => {
 	cache.destroy();

@@ -16,11 +16,10 @@
 -->
 <script lang="ts">
 	import '../app.css';
-	import Header from '$lib/components/Header.svelte';
-	import ReloadPrompt from '$lib/components/ReloadPrompt.svelte';
-	import { authState } from '$lib/stores/auth';
-	import { page } from '$app/stores';
-	import { navigating } from '$app/stores';
+	import Header from '#lib/components/Header.svelte';
+	import ReloadPrompt from '#lib/components/ReloadPrompt.svelte';
+	import { authState } from '#lib/stores/auth.js';
+	import { navigating, page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 
@@ -35,20 +34,20 @@
 	});
 
 	// Keep the Header search bar in sync with the current `q` query param
-	let query = $derived($page.url.searchParams.get('q') ?? '');
+	let query = $derived(page.url.searchParams.get('q') ?? '');
 
 	// Quota exhaustion state from layout server load
-	let quotaExhausted = $derived(!!$page.data.quotaExhausted);
+	let quotaExhausted = $derived(!!page.data.quotaExhausted);
 
 	// Navigation loading state
-	let isNavigating = $derived(!!$navigating);
+	let isNavigating = $derived(!!navigating.to);
 
 	/* Sync server auth state to the client-side store on every navigation.
 	 * The layout server load provides `data.user` (or null), and this effect
 	 * mirrors that into the reactive `authState` store so any component in
 	 * the tree can read it without needing access to page data. */
 	$effect(() => {
-		const data = $page.data;
+		const data = page.data;
 		if (data.user) {
 			authState.set({
 				user: { avatarUrl: data.user.avatarUrl, channelTitle: data.user.channelTitle },

@@ -3,7 +3,7 @@
  *
  * These types model the core domain objects returned by the YouTube Data API v3
  * after being parsed and normalized by the server-side YouTube client
- * (`$lib/server/youtube.ts`). They intentionally use simple string/number
+ * (`#lib/server/youtube.ts`). They intentionally use simple string/number
  * fields rather than raw API response shapes so that the frontend never needs
  * to know about the YouTube API's nested structure.
  */

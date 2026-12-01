@@ -5,14 +5,14 @@
 	channel details, related videos, and comments with skeleton placeholders.
 -->
 <script lang="ts">
-	import VideoPlayer from '$lib/components/VideoPlayer.svelte';
-	import VideoDetails from '$lib/components/VideoDetails.svelte';
-	import VideoChapters from '$lib/components/VideoChapters.svelte';
-	import CommentSection from '$lib/components/CommentSection.svelte';
-	import VideoCard from '$lib/components/VideoCard.svelte';
-	import VirtualFeed from '$lib/components/VirtualFeed.svelte';
-	import Skeleton from '$lib/components/Skeleton.svelte';
-	import type { CommentItem, VideoItem } from '$lib/types';
+	import VideoPlayer from '#lib/components/VideoPlayer.svelte';
+	import VideoDetails from '#lib/components/VideoDetails.svelte';
+	import VideoChapters from '#lib/components/VideoChapters.svelte';
+	import CommentSection from '#lib/components/CommentSection.svelte';
+	import VideoCard from '#lib/components/VideoCard.svelte';
+	import VirtualFeed from '#lib/components/VirtualFeed.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
+	import type { CommentItem, VideoItem } from '#lib/types.js';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 

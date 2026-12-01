@@ -1,7 +1,7 @@
 /**
  * @fileoverview Typed environment variable access for server-side code.
  *
- * Wraps SvelteKit's `$env/dynamic/private` with runtime validation so that
+ * Wraps SvelteKit's `$app/env/private` (declared in `src/env.ts`) with runtime validation so that
  * missing variables fail fast at startup rather than producing cryptic errors
  * deep in business logic. Each exported constant is a lazy thunk (a zero-arg
  * function) so that the environment is only read when the value is actually
@@ -9,8 +9,7 @@
  * env vars may not yet be populated.
  */
 
-import { env } from '$env/dynamic/private';
-import { env as publicEnv } from '$env/dynamic/public';
+import * as declared from '$app/env/private';
 
 /** Memoization cache so each env var is read at most once per process. */
 const envCache = new Map<string, string>();
@@ -18,10 +17,7 @@ const envCache = new Map<string, string>();
 /**
  * Retrieve a required environment variable by key.
  *
- * SvelteKit splits env vars into two namespaces:
- * - `$env/dynamic/private` for variables WITHOUT the `PUBLIC_` prefix
- * - `$env/dynamic/public` for variables WITH the `PUBLIC_` prefix
- * This function checks both so callers don't need to know which namespace a var lives in.
+ * Every variable is declared in `src/env.ts`; SvelteKit reads them when the server starts.
  *
  * Results are memoized per key per process lifetime.
  *
@@ -33,7 +29,7 @@ export function getEnv(key: string): string {
 	const cached = envCache.get(key);
 	if (cached) return cached;
 
-	const value = key.startsWith('PUBLIC_') ? publicEnv[key as `PUBLIC_${string}`] : env[key];
+	const value = (declared as Record<string, string | undefined>)[key];
 	if (!value) {
 		console.error(`[ENV] MISSING environment variable: ${key}`);
 		throw new Error(`Missing environment variable: ${key}`);

@@ -6,9 +6,9 @@
  */
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { VideoItem } from '$lib/types';
-import { getLikedVideos } from '$lib/server/youtube';
-import { filterOutShorts, filterOutBrokenVideos } from '$lib/server/shorts';
+import type { VideoItem } from '#lib/types.js';
+import { getLikedVideos } from '#lib/server/youtube.js';
+import { filterOutShorts, filterOutBrokenVideos } from '#lib/server/shorts.js';
 
 /** Minimum filtered videos to collect before showing the initial page. */
 const TARGET_INITIAL_VIDEOS = 12;

@@ -12,7 +12,7 @@
 	 * - Has more: shows "Show more comments" button
 	 * - Empty: shows "No comments yet" message
 	 */
-	import type { CommentItem } from '$lib/types';
+	import type { CommentItem } from '#lib/types.js';
 	import { onMount } from 'svelte';
 
 	let {

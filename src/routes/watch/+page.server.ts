@@ -8,14 +8,14 @@
  */
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { PaginatedResult, CommentItem, VideoItem } from '$lib/types';
+import type { PaginatedResult, CommentItem, VideoItem } from '#lib/types.js';
 import {
 	getVideoDetails,
 	getComments,
 	getChannelDetails,
 	getChannelVideos
-} from '$lib/server/youtube';
-import { filterOutShorts, filterOutBrokenVideos } from '$lib/server/shorts';
+} from '#lib/server/youtube.js';
+import { filterOutShorts, filterOutBrokenVideos } from '#lib/server/shorts.js';
 
 const emptyComments = (): PaginatedResult<CommentItem> => ({
 	items: [],

@@ -57,7 +57,7 @@ It has two halves: the **web app** (a SvelteKit PWA that proxies the YouTube Dat
 
 **Key constraint:** The YouTube Data API quota is 10,000 units/day. A single search costs 100 units. A video detail lookup costs 1 unit per video. Every design decision in this system is shaped by that budget.
 
-**Tech stack:** SvelteKit 2, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, Node (adapter-node) in Docker, Redis (optional), `@vite-pwa/sveltekit`.
+**Tech stack:** SvelteKit 3, Svelte 5 (runes mode), TypeScript, Tailwind CSS v4, Node (adapter-node) in Docker, Redis (optional), `@vite-pwa/sveltekit`.
 
 ---
 
@@ -655,7 +655,7 @@ Per-IP sliding-window rate limiter in `hooks.server.ts`:
 Generated at build time by `@vite-pwa/sveltekit` (Workbox-based), configured in `vite.config.ts`:
 
 - **Registration type:** `prompt` — the SW does NOT auto-activate. `ReloadPrompt.svelte` shows an "Update available" toast, letting the user decide when to reload.
-- **Precaching:** All static assets (JS bundles, CSS, images, fonts) via `workbox.globPatterns`.
+- **Precaching:** All static assets (JS bundles, CSS, images, fonts) via `generateSW.globPatterns` (`globStrict` is off because the plugin always adds a `prerendered/**` pattern and nothing here is prerendered). `withPwa(kitOptions, pwaOptions)` runs `sveltekit()` itself, so the SvelteKit options sit in its first argument.
 - **Update checks:** Every 15 minutes via `registration.update()`, and on `document.visibilitychange` (catches deployments while the app was backgrounded on mobile).
 - **Manifest:** `display: 'standalone'`, dark theme, three icon sizes including maskable.
 
@@ -663,7 +663,7 @@ Generated at build time by `@vite-pwa/sveltekit` (Workbox-based), configured in 
 
 ## Content Security Policy
 
-Configured declaratively in `svelte.config.js`:
+Configured declaratively in the SvelteKit options in `vite.config.ts` (SvelteKit 3 has no `svelte.config.js`):
 
 | Directive     | Value                                                           | Why                                           |
 | ------------- | --------------------------------------------------------------- | --------------------------------------------- |
@@ -712,7 +712,7 @@ Browser ──HTTPS──▶ reverse proxy (TLS) ──HTTP──▶ container :
 - **Build** (`Dockerfile`): two stages on `node:22-bookworm-slim`. The first runs `npm ci`, `vite build` (SvelteKit with `@sveltejs/adapter-node`, which emits a standalone Node server in `build/`) and `npm prune --omit=dev`. The runtime stage copies only `build/`, the production `node_modules` and `package.json`, and runs `node build` as the unprivileged `node` user on port 3000.
 - **Behind a proxy:** `PROTOCOL_HEADER=x-forwarded-proto` and `HOST_HEADER=x-forwarded-host` make SvelteKit build correct absolute URLs (OAuth redirects, CSRF origin checks) when TLS ends at the proxy.
 - **Health:** `GET /api/health` returns `{"status":"ok","redis":<connected>}` with `Cache-Control: no-store`. The image's `HEALTHCHECK` calls it every 30 s with Node's built-in `fetch` (no curl in the image). It reports Redis but stays `ok` without it, because the app works without Redis.
-- **Configuration** is environment only (`.env.example`): `YOUTUBE_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `PUBLIC_APP_URL`, optional `REDIS_URL`. Values are read lazily on first use (`env.ts`), so the container starts and is healthy before it is configured, and a build never needs secrets.
+- **Configuration** is environment only (`.env.example`): `YOUTUBE_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `PUBLIC_APP_URL`, optional `REDIS_URL`. The variables are declared in `src/env.ts` (SvelteKit 3's `defineEnvVars`, every one optional at startup) and exposed through `$app/env/private`; `#lib/server/env.ts` reads them lazily on first use and throws for a missing one, so the container starts and is healthy before it is configured, and a build never needs secrets.
 - **State:** none in the container. Sessions live in the encrypted cookie, caches in memory and Redis, so containers can be replaced or multiplied freely (with the per-process caveats in Rate Limiting).
 - **Deploys** build this `Dockerfile` on every merge to `main` (in production: a Dokploy application with automatic deploys, which reports each deploy to GitHub's Deployments).
 - **Static assets and the service worker** are fingerprinted by Vite and precached by Workbox, so a deploy is picked up by installed PWAs through the "Update available" prompt rather than by surprise.
@@ -726,7 +726,7 @@ Browser ──HTTPS──▶ reverse proxy (TLS) ──HTTP──▶ container :
 | Static        | `npm run format:check`, `lint`, `check`, `knip`         | formatting, ESLint, `svelte-check` types, and no unused files, exports or dependencies                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Extension     | `extension: npm run typecheck && npm run build`         | the content script and worker compile and both browser bundles assemble                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-The unit tests run the server modules outside SvelteKit. `tests/vitest.config.ts` maps `$lib` to `src/lib` and `$env/dynamic/*` to a stub over `process.env`. Redis and `fetch` are replaced per test (`vi.mock`, `vi.stubGlobal`), and modules with state (the Shorts cache, the quota flag) are re-imported fresh for each test with `vi.resetModules()`. Nothing reaches YouTube or Google.
+The unit tests run the server modules outside SvelteKit. `tests/vitest.config.ts` maps `$env/dynamic/*` to a stub over `process.env`; `#lib` resolves through `imports` in `package.json`, as it does in the app. Redis and `fetch` are replaced per test (`vi.mock`, `vi.stubGlobal`), and modules with state (the Shorts cache, the quota flag) are re-imported fresh for each test with `vi.resetModules()`. Nothing reaches YouTube or Google.
 
 CI is the shared pipeline from [prabhask5/standards](https://github.com/prabhask5/standards), configured by `tests/ci.toml`. The stages `static`, `unit`, `build`, `extension` and `image` run in parallel on every pull request. A failed stage is retried once and reported as flaky if it then passes, and `ci / required` must be green to merge. Its sync check fails the build if a test file under `tests/` isn't run by any stage. Locally, `.githooks/pre-push` runs Prettier, ESLint and svelte-check before every push.
 

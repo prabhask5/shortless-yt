@@ -11,14 +11,14 @@
  * with skeleton placeholders, then fills in when data arrives.
  */
 import type { PageServerLoad } from './$types';
-import type { VideoItem } from '$lib/types';
+import type { VideoItem } from '#lib/types.js';
 import {
 	getTrending,
 	getVideoCategories,
 	getSubscriptions,
 	getCuratedFeed
-} from '$lib/server/youtube';
-import { filterOutShorts, filterOutBrokenVideos } from '$lib/server/shorts';
+} from '#lib/server/youtube.js';
+import { filterOutShorts, filterOutBrokenVideos } from '#lib/server/shorts.js';
 
 /** Minimum filtered videos to collect before showing the initial page. */
 const TARGET_INITIAL_VIDEOS = 12;
@@ -31,7 +31,7 @@ async function fetchCuratedData(accessToken: string, userId: string) {
 
 	/* Fetch curated feed pages until we have enough filtered videos. */
 	const collected: VideoItem[] = [];
-	let cursorVal: import('$lib/server/youtube').CuratedFeedCursor | undefined = undefined;
+	let cursorVal: import('#lib/server/youtube.js').CuratedFeedCursor | undefined = undefined;
 	let hasMore = true;
 
 	while (collected.length < TARGET_INITIAL_VIDEOS && hasMore) {

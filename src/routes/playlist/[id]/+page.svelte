@@ -5,10 +5,10 @@
 	description) alongside a numbered list of its videos with infinite scroll.
 -->
 <script lang="ts">
-	import VideoCard from '$lib/components/VideoCard.svelte';
-	import VirtualFeed from '$lib/components/VirtualFeed.svelte';
-	import SlowLoadNotice from '$lib/components/SlowLoadNotice.svelte';
-	import type { VideoItem } from '$lib/types';
+	import VideoCard from '#lib/components/VideoCard.svelte';
+	import VirtualFeed from '#lib/components/VirtualFeed.svelte';
+	import SlowLoadNotice from '#lib/components/SlowLoadNotice.svelte';
+	import type { VideoItem } from '#lib/types.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

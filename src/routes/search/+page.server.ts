@@ -11,9 +11,9 @@
  * so we only fetch a single page to conserve quota.
  */
 import type { PageServerLoad } from './$types';
-import type { VideoItem, ChannelItem, PlaylistItem } from '$lib/types';
-import { searchMixed } from '$lib/server/youtube';
-import { filterOutShorts, filterOutBrokenVideos } from '$lib/server/shorts';
+import type { VideoItem, ChannelItem, PlaylistItem } from '#lib/types.js';
+import { searchMixed } from '#lib/server/youtube.js';
+import { filterOutShorts, filterOutBrokenVideos } from '#lib/server/shorts.js';
 
 export type SearchResult =
 	| { type: 'video'; item: VideoItem }

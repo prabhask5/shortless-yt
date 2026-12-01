@@ -7,7 +7,7 @@
 	 * and an optional truncated description. Used in search results when the result type
 	 * is "channel". The entire card is a clickable link to the channel page.
 	 */
-	import type { ChannelItem } from '$lib/types';
+	import type { ChannelItem } from '#lib/types.js';
 
 	/** @prop channel - The channel data object with metadata from the YouTube API */
 	let { channel }: { channel: ChannelItem } = $props();
