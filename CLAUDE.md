@@ -20,10 +20,9 @@ Context for anyone, person or AI, who works on this code. `README.md` is for use
 - **Shorts detection fails open for the probe, closed for duration.** A failed or rate-limited probe keeps the video and is never cached; anything 60 s or shorter is always removed. Never cache a probe result that is not a 200 or a 303.
 - **Redis is optional and best-effort.** Nothing may fail or wait because Redis is down or not configured.
 - **Configuration is read lazily** (`env.ts` thunks). Nothing reads the environment at import time: the image must build and start without secrets.
-- **Tests live in `tests/`**, and every test file must be matched by a stage in `tests/ci.toml` (the CI sync check fails otherwise). Server logic is tested with Vitest against fakes of Redis and `fetch`; never call YouTube or Google from a test.
+- Server logic is tested with Vitest against fakes of Redis and `fetch`; never call YouTube or Google from a test.
 - **The extension makes no network requests and stores nothing.** Keep its permissions to `declarativeNetRequest` and `*.youtube.com`.
 - Update ARCHITECTURE.md in the same pull request as a change to how something works; it is read by people evaluating the project and must stay true.
-- `npm run format:check`, `npm run lint`, `npm run check`, `npx knip` and `npm test` must pass; the pre-push hook runs the first three.
 
 ## Outside programs
 
