@@ -59,12 +59,14 @@ A Chrome/Firefox extension that removes all traces of Shorts from youtube.com. C
 
 ## Self-hosting
 
-The app is one container (`Dockerfile`, port 3000, health check at `/api/health`). It needs a YouTube Data API key and Google OAuth credentials (`.env.example` lists every variable). `REDIS_URL` is optional but recommended: a cache shared across restarts saves much of the daily API quota.
+The app is one container (`Dockerfile`, port 3000, health check at `/api/health`); any host that builds a `Dockerfile` or runs a compose file works. `REDIS_URL` is optional but recommended: a cache shared across restarts saves much of the daily API quota. `docker-compose.yml` runs the app with a Redis of its own. The app needs a YouTube Data API key and Google OAuth credentials (`.env.example` lists every variable).
 
 ```bash
-docker build -t shortless-yt .
-docker run -p 3000:3000 --env-file .env shortless-yt
+cp .env.example .env   # fill it in
+docker compose up -d --build
 ```
+
+On a server, put a reverse proxy with HTTPS in front of port 3000 (`APP_PORT=127.0.0.1:3000` keeps it off the network) and set `PUBLIC_APP_URL` to the public address. To use a Redis of your own, set `REDIS_URL` in `.env`; the bundled one is then simply unused. On a platform that builds the `Dockerfile` instead, give it the same variables and, optionally, `REDIS_URL`.
 
 ## Development
 

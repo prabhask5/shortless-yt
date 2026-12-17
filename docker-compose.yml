@@ -1,0 +1,27 @@
+# The app on http://localhost:3000 and the Redis cache it shares across restarts, for any host
+# that takes a compose file (hosts that build the Dockerfile need only port 3000). Configuration comes from .env (see .env.example). On a server, put a reverse proxy with
+# HTTPS in front of the published port (APP_PORT=127.0.0.1:3000 keeps it local).
+#   docker compose up -d --build
+services:
+  app:
+    build: .
+    image: shortless-yt:latest
+    restart: unless-stopped
+    ports:
+      - '${APP_PORT:-3000}:3000'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # A cache only: nothing is written to disk.
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 30s
