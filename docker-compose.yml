@@ -1,5 +1,5 @@
-# The whole deployment: the app on http://localhost:3000 and the Redis cache it shares across
-# restarts. Configuration comes from .env (see .env.example). On a server, put a reverse proxy with
+# The app on http://localhost:3000 and the Redis cache it shares across restarts, for any host
+# that takes a compose file (hosts that build the Dockerfile need only port 3000). Configuration comes from .env (see .env.example). On a server, put a reverse proxy with
 # HTTPS in front of the published port (APP_PORT=127.0.0.1:3000 keeps it local).
 #   docker compose up -d --build
 services:
