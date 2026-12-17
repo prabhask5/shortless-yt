@@ -57,4 +57,4 @@ Before every push, `.githooks/pre-push` runs the quick checks from `tests/ci.tom
 
 ## CI and deploys
 
-Pull requests run the shared pipeline from [prabhask5/standards](https://github.com/prabhask5/standards): `static`, `unit`, `build`, `extension` and `image`. `ci / required` must pass before merging. The app deploys as a container (Dokploy builds the `Dockerfile` on every merge to `main`). The extension is released to the stores with `extension/release.js`.
+Pull requests run the shared pipeline from [prabhask5/standards](https://github.com/prabhask5/standards): `static`, `unit`, `build`, `extension` and `image`. `ci / required` must pass before merging. The app deploys with `docker-compose.yml` (the app and its Redis), rebuilt after every merge to `main`. The extension is released to the stores with `extension/release.js`.

@@ -714,7 +714,7 @@ Browser ──HTTPS──▶ reverse proxy (TLS) ──HTTP──▶ container :
 - **Health:** `GET /api/health` returns `{"status":"ok","redis":<connected>}` with `Cache-Control: no-store`. The image's `HEALTHCHECK` calls it every 30 s with Node's built-in `fetch` (no curl in the image). It reports Redis but stays `ok` without it, because the app works without Redis.
 - **Configuration** is environment only (`.env.example`): `YOUTUBE_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `PUBLIC_APP_URL`, optional `REDIS_URL`. The variables are declared in `src/env.ts` (SvelteKit 3's `defineEnvVars`, every one optional at startup) and exposed through `$app/env/private`; `#lib/server/env.ts` reads them lazily on first use and throws for a missing one, so the container starts and is healthy before it is configured, and a build never needs secrets.
 - **State:** none in the container. Sessions live in the encrypted cookie, caches in memory and Redis, so containers can be replaced or multiplied freely (with the per-process caveats in Rate Limiting).
-- **Deploys** build this `Dockerfile` on every merge to `main` (in production: a Dokploy application with automatic deploys, which reports each deploy to GitHub's Deployments).
+- **Deploys** run `docker-compose.yml`, which builds this `Dockerfile` and starts it beside a Redis cache (`REDIS_URL` points at it unless `.env` names another). A merge to `main` is deployed by `docker compose up -d --build`.
 - **Static assets and the service worker** are fingerprinted by Vite and precached by Workbox, so a deploy is picked up by installed PWAs through the "Update available" prompt rather than by surprise.
 
 ## Testing and CI
