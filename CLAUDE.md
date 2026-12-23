@@ -11,7 +11,7 @@ Context for anyone, person or AI, who works on this code. `README.md` is for use
 | `src/routes/`                            | Pages (`+page.server.ts` loads, mostly streamed) and `api/` endpoints                                                                                                                                                                |
 | `src/lib/components/`, `src/lib/stores/` | UI                                                                                                                                                                                                                                   |
 | `extension/`                             | The browser extension (own `package.json`, built by `extension/build.js`)                                                                                                                                                            |
-| `tests/`                                 | Vitest unit tests (`unit/`), the image test, `ci.toml`                                                                                                                                                                               |
+| `tests/`                                 | Vitest unit tests (`unit/`), what the image must answer (`image.toml`)                                                                                                                                                               |
 | `dev/`                                   | Redis for local development                                                                                                                                                                                                          |
 
 ## Rules
