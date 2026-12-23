@@ -1,0 +1,11 @@
+# The production image starts and is healthy with nothing configured: the YouTube and OAuth settings are
+# read on first use. Checked by standards (`standards run image`, needs Docker).
+health = "/api/health"
+
+[config]
+user = "node"
+
+[[check]]
+name = "healthy without Redis and without settings"
+path = "/api/health"
+body = '{"status":"ok","redis":false}'

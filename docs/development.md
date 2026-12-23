@@ -47,14 +47,14 @@ cd extension && npm ci && npm run build   # dist-chrome/ and dist-firefox/, load
 
 ```bash
 npm test               # Vitest unit tests in tests/unit/ (Redis and fetch are faked; no API key needed)
-tests/image.test.sh    # the production image starts, is healthy and runs as non-root (needs Docker)
+standards run image    # the production image starts, is healthy and runs as non-root (needs Docker)
 npm run validate       # svelte-check, ESLint and knip
 ```
 
-Every test lives in `tests/`, and `tests/ci.toml` says which CI stage runs it. A new test file must match a stage's `covers`, or CI fails.
+Every test lives in `tests/` and is found and run by itself; nothing lists it. With [`standards`](https://github.com/prabhask5/standards#on-your-computer) installed, `standards suites` shows what is run, and `standards check` runs the format, the lint and the tests your change can affect, as the pre-push hook does before every push (skip it once with `git push --no-verify`).
 
-Before every push, `.githooks/pre-push` runs the quick checks from `tests/ci.toml` (`[quick]`): Prettier, ESLint and svelte-check. To skip it once, use `git push --no-verify`. `npm run format` fixes formatting.
+`npm run format` fixes formatting.
 
 ## CI and deploys
 
-Pull requests run the shared pipeline from [prabhask5/standards](https://github.com/prabhask5/standards): `static`, `unit`, `build`, `extension` and `image`. `ci / required` must pass before merging. The app deploys as a container, rebuilt from the `Dockerfile` (or `docker-compose.yml`, with its Redis) after every merge to `main`. The extension is released to the stores with `extension/release.js`.
+Pull requests are tested by [prabhask5/standards](https://github.com/prabhask5/standards), which finds this repository's tests: format, lint, types, unused code, the unit tests, the extension and the image. `ci / required` must pass before merging. The app deploys as a container, rebuilt from the `Dockerfile` (or `docker-compose.yml`, with its Redis) after every merge to `main`. The extension is released to the stores with `extension/release.js`.
