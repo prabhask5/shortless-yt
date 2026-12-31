@@ -12,7 +12,7 @@ Context for anyone, person or AI, who works on this code. `README.md` is for use
 | `src/lib/components/`, `src/lib/stores/` | UI                                                                                                                                                                                                                                   |
 | `extension/`                             | The browser extension (own `package.json`, built by `extension/build.js`)                                                                                                                                                            |
 | `tests/`                                 | Vitest unit tests (`unit/`), what the image must answer (`image.toml`)                                                                                                                                                               |
-| `dev/`                                   | Redis for local development                                                                                                                                                                                                          |
+| `dev/`                                   | A pretended YouTube with invented videos (`npm run dev:pretend`), and Redis                                                                                                                                                          |
 
 ## Rules
 
@@ -20,7 +20,8 @@ Context for anyone, person or AI, who works on this code. `README.md` is for use
 - **Shorts detection fails open for the probe, closed for duration.** A failed or rate-limited probe keeps the video and is never cached; anything 60 s or shorter is always removed. Never cache a probe result that is not a 200 or a 303.
 - **Redis is optional and best-effort.** Nothing may fail or wait because Redis is down or not configured.
 - **Configuration is read lazily** (`env.ts` thunks). Nothing reads the environment at import time: the image must build and start without secrets.
-- Server logic is tested with Vitest against fakes of Redis and `fetch`; never call YouTube or Google from a test.
+- Server logic is tested with Vitest against fakes of Redis and `fetch`; never call YouTube or Google from a test. `dev/pretend-youtube.ts` answers as YouTube does: a new question the app asks gets its answer there.
+- **A route under `/api` is described** in `src/routes/api/openapi.json/openapi.json`; a test fails otherwise.
 - **The extension makes no network requests and stores nothing.** Keep its permissions to `declarativeNetRequest` and `*.youtube.com`.
 - Update ARCHITECTURE.md in the same pull request as a change to how something works; it is read by people evaluating the project and must stay true.
 

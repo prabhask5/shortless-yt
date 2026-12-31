@@ -3,7 +3,8 @@
  *
  * The first page of videos is loaded server-side in each page's
  * `+page.server.ts` load function. Subsequent pages are fetched client-side
- * through this endpoint to avoid full-page navigations.
+ * through this endpoint to avoid full-page navigations. Without a `pageToken`
+ * it answers the first page, for whoever uses the API and not the pages.
  *
  * Supports multiple sources:
  * - `?source=trending&pageToken=X&categoryId=Y` — trending videos
@@ -58,16 +59,15 @@ function isValidCuratedCursor(value: unknown): value is CuratedFeedCursor {
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	const source = url.searchParams.get('source');
-	const pageToken = url.searchParams.get('pageToken');
+	const pageToken = url.searchParams.get('pageToken') ?? undefined;
 
 	if (!source) {
 		throw error(400, 'Missing source parameter');
 	}
+	if (pageToken && pageToken.length > 200) throw error(400, 'pageToken too long');
 
 	try {
 		if (source === 'trending') {
-			if (!pageToken) throw error(400, 'Missing pageToken parameter');
-			if (pageToken.length > 200) throw error(400, 'pageToken too long');
 			const categoryId = url.searchParams.get('categoryId') || undefined;
 			const result = await getTrending(categoryId, pageToken);
 			const clean = filterOutBrokenVideos(result.items);
@@ -79,8 +79,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		}
 
 		if (source === 'channel') {
-			if (!pageToken) throw error(400, 'Missing pageToken parameter');
-			if (pageToken.length > 200) throw error(400, 'pageToken too long');
 			const channelId = url.searchParams.get('channelId');
 			if (!channelId) {
 				throw error(400, 'Missing channelId parameter');
@@ -96,8 +94,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		}
 
 		if (source === 'liked') {
-			if (!pageToken) throw error(400, 'Missing pageToken parameter');
-			if (pageToken.length > 200) throw error(400, 'pageToken too long');
 			if (!locals.session) {
 				throw error(401, 'Authentication required');
 			}
@@ -115,8 +111,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		}
 
 		if (source === 'search') {
-			if (!pageToken) throw error(400, 'Missing pageToken parameter');
-			if (pageToken.length > 200) throw error(400, 'pageToken too long');
 			const query = url.searchParams.get('q');
 			if (!query) {
 				throw error(400, 'Missing q parameter');
@@ -145,8 +139,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		}
 
 		if (source === 'playlist') {
-			if (!pageToken) throw error(400, 'Missing pageToken parameter');
-			if (pageToken.length > 200) throw error(400, 'pageToken too long');
 			const playlistId = url.searchParams.get('playlistId');
 			if (!playlistId) throw error(400, 'Missing playlistId parameter');
 			if (playlistId.length > 50) throw error(400, 'playlistId too long');

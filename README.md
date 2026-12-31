@@ -70,7 +70,12 @@ On a server, put a reverse proxy with HTTPS in front of port 3000 (`APP_PORT=127
 
 ## Development
 
-See [docs/development.md](docs/development.md).
+```bash
+npm ci
+npm run dev:pretend    # http://localhost:5173, on invented videos: no key, no Google project
+```
+
+Everything else is in [docs/development.md](docs/development.md).
 
 ## License
 
