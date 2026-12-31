@@ -6,9 +6,8 @@
  * through this endpoint to avoid full-page navigations when the user clicks
  * "load more comments".
  *
- * Both `videoId` and `pageToken` are required -- the initial page (no token)
- * is handled by the server load, so this endpoint only serves continuation
- * requests.
+ * Without a `pageToken` it answers the first page, for whoever uses the API and
+ * not the watch page.
  */
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -16,17 +15,14 @@ import { getComments } from '#lib/server/youtube.js';
 
 export const GET: RequestHandler = async ({ url }) => {
 	const videoId = url.searchParams.get('videoId');
-	const pageToken = url.searchParams.get('pageToken');
+	const pageToken = url.searchParams.get('pageToken') ?? undefined;
 
 	if (!videoId) {
 		throw error(400, 'Missing videoId parameter');
 	}
 	if (videoId.length > 20) throw error(400, 'videoId too long');
 
-	if (!pageToken) {
-		throw error(400, 'Missing pageToken parameter');
-	}
-	if (pageToken.length > 200) throw error(400, 'pageToken too long');
+	if (pageToken && pageToken.length > 200) throw error(400, 'pageToken too long');
 
 	try {
 		const result = await getComments(videoId, pageToken);

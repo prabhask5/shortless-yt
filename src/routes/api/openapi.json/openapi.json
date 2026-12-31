@@ -1,0 +1,1148 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "Shortless YouTube",
+		"version": "1",
+		"description": "What the pages show, as JSON: videos, channels, playlists and comments of YouTube, without Shorts. Whatever is asked of YouTube counts against the server's daily quota; the answers are cached. When YouTube cannot be asked, a list answers empty and one thing answers 502."
+	},
+	"paths": {
+		"/api/videos": {
+			"get": {
+				"summary": "A list of videos, without Shorts and without what cannot be played. A search also finds channels and playlists, and answers `results`",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"type": "object",
+											"required": ["items"],
+											"properties": {
+												"items": {
+													"type": "array",
+													"items": {
+														"$ref": "#/components/schemas/Video"
+													}
+												},
+												"nextPageToken": {
+													"type": "string"
+												},
+												"cursor": {
+													"description": "Of the next part of `subfeed` and `curated`: hand it back as JSON"
+												}
+											}
+										},
+										{
+											"type": "object",
+											"required": ["results"],
+											"properties": {
+												"results": {
+													"type": "array",
+													"items": {
+														"$ref": "#/components/schemas/Result"
+													}
+												},
+												"nextPageToken": {
+													"type": "string"
+												}
+											}
+										}
+									]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Nobody is signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "source",
+						"in": "query",
+						"required": true,
+						"description": "Which list. `liked`, `subfeed` and `curated` are of whoever is signed in",
+						"schema": {
+							"type": "string",
+							"enum": ["trending", "search", "channel", "playlist", "liked", "subfeed", "curated"]
+						}
+					},
+					{
+						"name": "q",
+						"in": "query",
+						"required": false,
+						"description": "What to search for, with `search`",
+						"schema": {
+							"type": "string",
+							"maxLength": 500
+						}
+					},
+					{
+						"name": "categoryId",
+						"in": "query",
+						"required": false,
+						"description": "Of `/api/categories`, with `trending`",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "channelId",
+						"in": "query",
+						"required": false,
+						"description": "With `channel`",
+						"schema": {
+							"type": "string",
+							"maxLength": 30
+						}
+					},
+					{
+						"name": "playlistId",
+						"in": "query",
+						"required": false,
+						"description": "With `playlist`",
+						"schema": {
+							"type": "string",
+							"maxLength": 50
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"description": "`cursor` of the part before, as JSON, with `subfeed` (needs one) and `curated`",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "pageToken",
+						"in": "query",
+						"required": false,
+						"description": "`nextPageToken` of the page before. Without it the first page",
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						}
+					}
+				]
+			}
+		},
+		"/api/video": {
+			"get": {
+				"summary": "One video",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Video"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is none",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "YouTube did not answer",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "id",
+						"in": "query",
+						"required": true,
+						"description": "Its ID",
+						"schema": {
+							"type": "string",
+							"maxLength": 20
+						}
+					}
+				]
+			}
+		},
+		"/api/channel": {
+			"get": {
+				"summary": "One channel",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Channel"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is none",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "YouTube did not answer",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "id",
+						"in": "query",
+						"required": true,
+						"description": "Its ID",
+						"schema": {
+							"type": "string",
+							"maxLength": 30
+						}
+					}
+				]
+			}
+		},
+		"/api/playlist": {
+			"get": {
+				"summary": "One playlist",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Playlist"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is none",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "YouTube did not answer",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "id",
+						"in": "query",
+						"required": true,
+						"description": "Its ID",
+						"schema": {
+							"type": "string",
+							"maxLength": 50
+						}
+					}
+				]
+			}
+		},
+		"/api/categories": {
+			"get": {
+				"summary": "What trending videos can be narrowed to",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/Category"
+									}
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "YouTube did not answer",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/comments": {
+			"get": {
+				"summary": "A video's comments",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["comments"],
+									"properties": {
+										"comments": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/Comment"
+											}
+										},
+										"nextPageToken": {
+											"type": "string",
+											"description": "Of the next page; without it this is the last"
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "videoId",
+						"in": "query",
+						"required": true,
+						"description": "Whose",
+						"schema": {
+							"type": "string",
+							"maxLength": 20
+						}
+					},
+					{
+						"name": "pageToken",
+						"in": "query",
+						"required": false,
+						"description": "`nextPageToken` of the page before. Without it the first page",
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						}
+					}
+				]
+			}
+		},
+		"/api/replies": {
+			"get": {
+				"summary": "The replies to a comment",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["replies"],
+									"properties": {
+										"replies": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/Comment"
+											}
+										},
+										"nextPageToken": {
+											"type": "string",
+											"description": "Of the next page; without it this is the last"
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "commentId",
+						"in": "query",
+						"required": true,
+						"description": "Which one",
+						"schema": {
+							"type": "string",
+							"maxLength": 50
+						}
+					},
+					{
+						"name": "pageToken",
+						"in": "query",
+						"required": false,
+						"description": "`nextPageToken` of the page before. Without it the first page",
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						}
+					}
+				]
+			}
+		},
+		"/api/suggest": {
+			"get": {
+				"summary": "What a search that begins like this could become",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "q",
+						"in": "query",
+						"required": false,
+						"description": "What was typed so far",
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						}
+					}
+				]
+			}
+		},
+		"/api/playlists": {
+			"get": {
+				"summary": "Your own playlists",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["playlists"],
+									"properties": {
+										"playlists": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/Playlist"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Nobody is signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "YouTube did not answer",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/subscriptions": {
+			"get": {
+				"summary": "The channels you are subscribed to",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["channels"],
+									"properties": {
+										"channels": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/Channel"
+											}
+										},
+										"nextPageToken": {
+											"type": "string",
+											"description": "Of the next page; without it this is the last"
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A parameter is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Nobody is signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"502": {
+						"description": "YouTube did not answer",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"parameters": [
+					{
+						"name": "pageToken",
+						"in": "query",
+						"required": false,
+						"description": "`nextPageToken` of the page before. Without it the first page",
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						}
+					}
+				],
+				"security": [
+					{
+						"session": []
+					}
+				]
+			}
+		},
+		"/api/auth/login": {
+			"get": {
+				"summary": "Signs in with Google, in a browser",
+				"responses": {
+					"302": {
+						"description": "To Google, and from there to /api/auth/callback"
+					}
+				}
+			}
+		},
+		"/api/auth/callback": {
+			"get": {
+				"summary": "Where Google sends the browser back to",
+				"responses": {
+					"302": {
+						"description": "Signed in, and on to the first page"
+					},
+					"403": {
+						"description": "It was not this browser that asked"
+					}
+				}
+			}
+		},
+		"/api/auth/logout": {
+			"post": {
+				"summary": "Signs out, and has Google forget the sign-in",
+				"responses": {
+					"302": {
+						"description": "To the first page"
+					}
+				}
+			}
+		},
+		"/api/health": {
+			"get": {
+				"summary": "Whether it runs, and whether Redis is connected (it works without)",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["status", "redis"],
+									"properties": {
+										"status": {
+											"const": "ok"
+										},
+										"redis": {
+											"type": "boolean"
+										}
+									}
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/openapi.json": {
+			"get": {
+				"summary": "This description",
+				"responses": {
+					"200": {
+						"description": "Here it is",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "More than 60 requests in a minute; `Retry-After` says when to come again",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["error"],
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"schemas": {
+			"Video": {
+				"type": "object",
+				"required": [
+					"id",
+					"title",
+					"thumbnailUrl",
+					"channelId",
+					"channelTitle",
+					"viewCount",
+					"publishedAt",
+					"duration"
+				],
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"thumbnailUrl": {
+						"type": "string"
+					},
+					"channelId": {
+						"type": "string"
+					},
+					"channelTitle": {
+						"type": "string"
+					},
+					"channelAvatarUrl": {
+						"type": "string"
+					},
+					"viewCount": {
+						"type": "string",
+						"description": "A number as text, as YouTube gives it"
+					},
+					"publishedAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"duration": {
+						"type": "string",
+						"description": "ISO 8601, PT4M33S"
+					},
+					"description": {
+						"type": "string"
+					},
+					"likeCount": {
+						"type": "string",
+						"description": "A number as text, as YouTube gives it"
+					},
+					"liveBroadcastContent": {
+						"type": "string",
+						"enum": ["none", "live", "upcoming"]
+					}
+				}
+			},
+			"Channel": {
+				"type": "object",
+				"required": ["id", "title", "description", "thumbnailUrl", "subscriberCount", "videoCount"],
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"description": {
+						"type": "string"
+					},
+					"thumbnailUrl": {
+						"type": "string"
+					},
+					"subscriberCount": {
+						"type": "string",
+						"description": "A number as text, as YouTube gives it"
+					},
+					"videoCount": {
+						"type": "string",
+						"description": "A number as text, as YouTube gives it"
+					},
+					"viewCount": {
+						"type": "string",
+						"description": "A number as text, as YouTube gives it"
+					},
+					"publishedAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"bannerUrl": {
+						"type": "string"
+					}
+				}
+			},
+			"Playlist": {
+				"type": "object",
+				"required": ["id", "title", "description", "thumbnailUrl", "channelTitle", "itemCount"],
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"description": {
+						"type": "string"
+					},
+					"thumbnailUrl": {
+						"type": "string"
+					},
+					"channelTitle": {
+						"type": "string"
+					},
+					"itemCount": {
+						"type": "integer"
+					}
+				}
+			},
+			"Comment": {
+				"type": "object",
+				"required": [
+					"id",
+					"authorName",
+					"authorAvatarUrl",
+					"text",
+					"likeCount",
+					"publishedAt",
+					"replyCount"
+				],
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"authorName": {
+						"type": "string"
+					},
+					"authorAvatarUrl": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					},
+					"likeCount": {
+						"type": "integer"
+					},
+					"publishedAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"replyCount": {
+						"type": "integer"
+					}
+				}
+			},
+			"Category": {
+				"type": "object",
+				"required": ["id", "title"],
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					}
+				}
+			},
+			"Result": {
+				"description": "One thing that was found",
+				"oneOf": [
+					{
+						"type": "object",
+						"required": ["type", "item"],
+						"properties": {
+							"type": {
+								"const": "video"
+							},
+							"item": {
+								"$ref": "#/components/schemas/Video"
+							}
+						}
+					},
+					{
+						"type": "object",
+						"required": ["type", "item"],
+						"properties": {
+							"type": {
+								"const": "channel"
+							},
+							"item": {
+								"$ref": "#/components/schemas/Channel"
+							}
+						}
+					},
+					{
+						"type": "object",
+						"required": ["type", "item"],
+						"properties": {
+							"type": {
+								"const": "playlist"
+							},
+							"item": {
+								"$ref": "#/components/schemas/Playlist"
+							}
+						}
+					}
+				]
+			},
+			"Problem": {
+				"type": "object",
+				"required": ["message"],
+				"properties": {
+					"message": {
+						"type": "string",
+						"description": "What is wrong, to show to a person"
+					}
+				}
+			}
+		},
+		"securitySchemes": {
+			"session": {
+				"type": "apiKey",
+				"in": "cookie",
+				"name": "shortless_session",
+				"description": "The cookie of a browser that signed in with Google"
+			}
+		}
+	}
+}

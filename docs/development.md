@@ -4,11 +4,11 @@
 
 ## Prerequisites
 
-| Tool                   | Version                                     | Why                                                        |
-| ---------------------- | ------------------------------------------- | ---------------------------------------------------------- |
-| Node                   | 22 (`.node-version`; `engine-strict` is on) | the app and the extension                                  |
-| Docker                 | 24+                                         | Redis in `dev/`, and the image test (both optional)        |
-| A Google Cloud project |                                             | a YouTube Data API v3 key, and an OAuth client for sign-in |
+| Tool                   | Version                                     | Why                                                                                            |
+| ---------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Node                   | 22 (`.node-version`; `engine-strict` is on) | the app and the extension                                                                      |
+| Docker                 | 24+                                         | Redis in `dev/`, and the image test (both optional)                                            |
+| A Google Cloud project |                                             | a YouTube Data API v3 key, and an OAuth client for sign-in (not for the invented videos below) |
 
 ## Setup
 
@@ -16,6 +16,12 @@
 git clone https://github.com/prabhask5/shortless-yt && cd shortless-yt
 git config core.hooksPath .githooks   # the pre-push checks (skip if your global git config sets it)
 npm ci
+npm run dev:pretend                   # http://localhost:5173, on invented videos: no key and no internet
+```
+
+**With the real YouTube** you need a key, and an OAuth client to sign in:
+
+```bash
 cp .env.example .env                  # then fill in the key, the OAuth client and AUTH_SECRET
 ```
 
@@ -33,9 +39,15 @@ echo 'REDIS_URL=redis://127.0.0.1:6379/0' >> .env
 ## Running it
 
 ```bash
-npm run dev            # http://localhost:5173
+npm run dev            # http://localhost:5173, asks the real YouTube
+npm run dev:pretend    # the same on invented videos (dev/seed.ts), the same ones each time
+PRETEND=quota npm run dev:pretend   # and when YouTube fails: quota, broken, half or slow
 npm run build && node build   # the production server on :3000
 ```
+
+On invented videos everything works but what is Google's own: nobody can sign in, and the player, which is YouTube's, says that there is no such video.
+
+What the pages show there is as JSON too: `curl localhost:5173/api/openapi.json` says what can be asked for, for example `curl 'localhost:5173/api/videos?source=search&q=valley'`.
 
 The browser extension is separate:
 
@@ -46,7 +58,7 @@ cd extension && npm ci && npm run build   # dist-chrome/ and dist-firefox/, load
 ## Tests
 
 ```bash
-npm test               # Vitest unit tests in tests/unit/ (Redis and fetch are faked; no API key needed)
+npm test               # Vitest unit tests in tests/unit/ (Redis is faked and YouTube pretended; no API key needed)
 standards run image    # the production image starts, is healthy and runs as non-root (needs Docker)
 npm run validate       # svelte-check, ESLint and knip
 ```
